@@ -1,0 +1,26 @@
+{
+  "name": "RepForge — Strength & Split Tracker",
+  "short_name": "RepForge",
+  "description": "Offline-first workout tracker with unlimited splits, smart progressive overload, rest timers, plate calculator, and muscle analytics.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0D14",
+  "theme_color": "#0A0D14",
+  "categories": ["fitness", "health", "sports"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,862 @@
+import { create } from 'zustand';
+import { webStorageAdapter } from '../adapters/indexedDbStorage';
+import { playSetCheckClick } from '../adapters/sound';
+import { annotateSessionPRs, computeSessionTotals } from '../core/analytics';
+import { importWorkoutsFromCSV, parseFullBackupJSON } from '../core/csvPortability';
+import { BUILT_IN_EXERCISES } from '../core/exercises';
+import { getPreviousGhostsForExercise } from '../core/progression';
+import { createDemoHistory, createStarterSplits } from '../core/starterSplits';
+import type {
+  AppSettings,
+  BodyMetricEntry,
+  Exercise,
+  RepForgePersistedState,
+  RestTimerState,
+  RoutineTemplate,
+  SetEntry,
+  SetType,
+  WorkoutExercise,
+  WorkoutSession,
+  WorkoutSplit,
+} from '../core/types';
+import type { WarmupSetSuggestion } from '../core/calculators';
+
+export type NavTab = 'today' | 'splits' | 'history' | 'progress' | 'more';
+
+const DEFAULT_SETTINGS: AppSettings = {
+  unit: 'lbs',
+  defaultRestSeconds: 120,
+  barbellWeightLbs: 45,
+  barbellWeightKg: 20,
+  intensityMetric: 'rir',
+  autoStartRestTimer: true,
+  soundEnabled: true,
+  keepScreenAwake: true,
+  weeklyGoalWorkouts: 4,
+};
+
+function uid(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function getDefaultPersistedState(): RepForgePersistedState {
+  return {
+    version: 1,
+    settings: { ...DEFAULT_SETTINGS },
+    customExercises: [],
+    splits: createStarterSplits(),
+    workouts: [],
+    activeWorkout: null,
+    bodyMetrics: [],
+    exerciseNotes: {},
+  };
+}
+
+interface RepForgeStore extends RepForgePersistedState {
+  hydrated: boolean;
+  activeTab: NavTab;
+  showActiveWorkoutScreen: boolean;
+  restTimer: RestTimerState;
+  lastFinishedWorkout: WorkoutSession | null;
+
+  // Navigation & hydration
+  hydrate: () => Promise<void>;
+  setActiveTab: (tab: NavTab) => void;
+  setShowActiveWorkoutScreen: (open: boolean) => void;
+  dismissWorkoutSummary: () => void;
+  getAllExercises: () => Exercise[];
+
+  // Active workout lifecycle
+  startEmptyWorkout: (name?: string) => void;
+  startRoutineWorkout: (splitId: string, routineId: string) => void;
+  updateActiveWorkoutName: (name: string) => void;
+  addExerciseToActive: (exerciseId: string) => void;
+  swapExerciseInActive: (workoutExerciseId: string, newExerciseId: string) => void;
+  removeExerciseFromActive: (workoutExerciseId: string) => void;
+  moveExerciseInActive: (workoutExerciseId: string, direction: 'up' | 'down') => void;
+  toggleSupersetWithNext: (workoutExerciseId: string) => void;
+  updateExerciseRestSeconds: (workoutExerciseId: string, seconds: number) => void;
+  updateExerciseNote: (workoutExerciseId: string, exerciseId: string, note: string) => void;
+  addSetToExercise: (workoutExerciseId: string, type?: SetType) => void;
+  insertWarmupSets: (workoutExerciseId: string, warmups: WarmupSetSuggestion[]) => void;
+  updateSet: (workoutExerciseId: string, setId: string, patch: Partial<SetEntry>) => void;
+  toggleSetComplete: (workoutExerciseId: string, setId: string) => void;
+  deleteSet: (workoutExerciseId: string, setId: string) => void;
+  finishActiveWorkout: (options?: { updateTemplate?: boolean; notes?: string }) => WorkoutSession | null;
+  discardActiveWorkout: () => void;
+
+  // Rest timer
+  startRestTimer: (seconds: number, exerciseName?: string) => void;
+  adjustRestTimer: (deltaSeconds: number) => void;
+  stopRestTimer: () => void;
+
+  // Splits & routines
+  setActiveSplit: (splitId: string) => void;
+  createSplit: (name: string, description: string, daysPerWeek: number) => WorkoutSplit;
+  updateSplitMeta: (splitId: string, patch: Partial<Pick<WorkoutSplit, 'name' | 'description' | 'daysPerWeek' | 'nextRoutineIndex'>>) => void;
+  deleteSplit: (splitId: string) => void;
+  duplicateSplit: (splitId: string) => void;
+  upsertRoutine: (splitId: string, routine: RoutineTemplate) => void;
+  deleteRoutine: (splitId: string, routineId: string) => void;
+
+  // Exercise library
+  addCustomExercise: (exercise: Omit<Exercise, 'id' | 'isCustom'>) => Exercise;
+  duplicateExercise: (exerciseId: string) => Exercise | null;
+  deleteCustomExercise: (exerciseId: string) => void;
+
+  // History & body metrics
+  deleteWorkout: (workoutId: string) => void;
+  addBodyMetric: (entry: Omit<BodyMetricEntry, 'id' | 'timestamp'>) => void;
+  deleteBodyMetric: (id: string) => void;
+
+  // Settings, demo data, import/export
+  updateSettings: (patch: Partial<AppSettings>) => void;
+  loadSampleData: () => void;
+  clearSampleData: () => void;
+  importBackupJSON: (raw: string) => void;
+  importFromCSV: (csvText: string) => { importedWorkouts: number; newExercises: number; sourceFormat: string };
+  resetAllData: () => Promise<void>;
+}
+
+function extractPersisted(state: RepForgeStore): RepForgePersistedState {
+  return {
+    version: state.version,
+    settings: state.settings,
+    customExercises: state.customExercises,
+    splits: state.splits,
+    workouts: state.workouts,
+    activeWorkout: state.activeWorkout,
+    bodyMetrics: state.bodyMetrics,
+    exerciseNotes: state.exerciseNotes,
+  };
+}
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+function schedulePersist(state: RepForgeStore) {
+  if (!state.hydrated) return;
+  if (persistTimer) clearTimeout(persistTimer);
+  const snapshot = extractPersisted(state);
+  persistTimer = setTimeout(() => {
+    webStorageAdapter.save(snapshot).catch(() => {});
+  }, 120);
+}
+
+export const useStore = create<RepForgeStore>((set, get) => ({
+  ...getDefaultPersistedState(),
+  hydrated: false,
+  activeTab: 'today',
+  showActiveWorkoutScreen: false,
+  restTimer: {
+    active: false,
+    startedAt: 0,
+    endsAt: 0,
+    totalSeconds: 120,
+  },
+  lastFinishedWorkout: null,
+
+  hydrate: async () => {
+    const saved = await webStorageAdapter.load();
+    if (saved) {
+      set({
+        version: saved.version ?? 1,
+        settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) },
+        customExercises: saved.customExercises ?? [],
+        splits: saved.splits && saved.splits.length > 0 ? saved.splits : createStarterSplits(),
+        workouts: saved.workouts ?? [],
+        activeWorkout: saved.activeWorkout ?? null,
+        bodyMetrics: saved.bodyMetrics ?? [],
+        exerciseNotes: saved.exerciseNotes ?? {},
+        hydrated: true,
+      });
+    } else {
+      set({ ...getDefaultPersistedState(), hydrated: true });
+      schedulePersist(get());
+    }
+  },
+
+  setActiveTab: (tab) => set({ activeTab: tab, showActiveWorkoutScreen: false }),
+  setShowActiveWorkoutScreen: (open) => set({ showActiveWorkoutScreen: open }),
+  dismissWorkoutSummary: () => set({ lastFinishedWorkout: null }),
+
+  getAllExercises: () => [...BUILT_IN_EXERCISES, ...get().customExercises],
+
+  startEmptyWorkout: (name = 'Quick Session') => {
+    const { settings } = get();
+    const session: WorkoutSession = {
+      id: uid('wk'),
+      name,
+      splitId: null,
+      routineId: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      durationSec: 0,
+      unit: settings.unit,
+      exercises: [],
+      totalVolume: 0,
+      completedSets: 0,
+      prCount: 0,
+    };
+    set({ activeWorkout: session, showActiveWorkoutScreen: true });
+    schedulePersist(get());
+  },
+
+  startRoutineWorkout: (splitId, routineId) => {
+    const { splits, workouts, settings, exerciseNotes } = get();
+    const split = splits.find((s) => s.id === splitId);
+    const routine = split?.routines.find((r) => r.id === routineId);
+    if (!split || !routine) return;
+
+    const exercises: WorkoutExercise[] = routine.exercises.map((tpl) => {
+      const ghosts = getPreviousGhostsForExercise(tpl.exerciseId, workouts);
+      const sets: SetEntry[] = Array.from({ length: Math.max(1, tpl.defaultSets) }, (_, idx) => {
+        const ghost = ghosts[idx] ?? ghosts[ghosts.length - 1];
+        return {
+          id: uid('set'),
+          type: 'normal',
+          weight: ghost?.weight ?? null,
+          reps: ghost?.reps ?? tpl.targetRepMin,
+          rir: tpl.targetRir ?? null,
+          completed: false,
+        };
+      });
+
+      return {
+        id: uid('wex'),
+        exerciseId: tpl.exerciseId,
+        notes: tpl.notes || exerciseNotes[tpl.exerciseId] || '',
+        restSeconds: tpl.restSeconds || settings.defaultRestSeconds,
+        supersetGroupId: tpl.supersetGroupId ?? null,
+        targetRepMin: tpl.targetRepMin,
+        targetRepMax: tpl.targetRepMax,
+        targetRir: tpl.targetRir ?? 2,
+        sets,
+      };
+    });
+
+    const session: WorkoutSession = {
+      id: uid('wk'),
+      name: routine.name,
+      splitId,
+      routineId,
+      startedAt: Date.now(),
+      finishedAt: null,
+      durationSec: 0,
+      unit: settings.unit,
+      exercises,
+      totalVolume: 0,
+      completedSets: 0,
+      prCount: 0,
+    };
+
+    set({ activeWorkout: session, showActiveWorkoutScreen: true });
+    schedulePersist(get());
+  },
+
+  updateActiveWorkoutName: (name) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    set({ activeWorkout: { ...aw, name } });
+    schedulePersist(get());
+  },
+
+  addExerciseToActive: (exerciseId) => {
+    const { activeWorkout, workouts, settings, exerciseNotes } = get();
+    if (!activeWorkout) return;
+    const ghosts = getPreviousGhostsForExercise(exerciseId, workouts);
+    const initialSets = Math.max(3, Math.min(ghosts.length, 4));
+
+    const sets: SetEntry[] = Array.from({ length: initialSets }, (_, idx) => {
+      const ghost = ghosts[idx] ?? ghosts[ghosts.length - 1];
+      return {
+        id: uid('set'),
+        type: 'normal',
+        weight: ghost?.weight ?? null,
+        reps: ghost?.reps ?? 10,
+        rir: 2,
+        completed: false,
+      };
+    });
+
+    const nextEx: WorkoutExercise = {
+      id: uid('wex'),
+      exerciseId,
+      notes: exerciseNotes[exerciseId] ?? '',
+      restSeconds: settings.defaultRestSeconds,
+      targetRepMin: 8,
+      targetRepMax: 12,
+      targetRir: 2,
+      sets,
+    };
+
+    set({
+      activeWorkout: {
+        ...activeWorkout,
+        exercises: [...activeWorkout.exercises, nextEx],
+      },
+    });
+    schedulePersist(get());
+  },
+
+  swapExerciseInActive: (workoutExerciseId, newExerciseId) => {
+    const { activeWorkout, workouts, exerciseNotes } = get();
+    if (!activeWorkout) return;
+    const ghosts = getPreviousGhostsForExercise(newExerciseId, workouts);
+
+    const exercises = activeWorkout.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      const sets = ex.sets.map((s, idx) => {
+        if (s.completed) return s;
+        const ghost = ghosts[idx] ?? ghosts[ghosts.length - 1];
+        return {
+          ...s,
+          weight: ghost?.weight ?? null,
+          reps: ghost?.reps ?? s.reps,
+        };
+      });
+      return {
+        ...ex,
+        exerciseId: newExerciseId,
+        notes: exerciseNotes[newExerciseId] ?? '',
+        sets,
+      };
+    });
+
+    set({ activeWorkout: { ...activeWorkout, exercises } });
+    schedulePersist(get());
+  },
+
+  removeExerciseFromActive: (workoutExerciseId) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    set({
+      activeWorkout: {
+        ...aw,
+        exercises: aw.exercises.filter((e) => e.id !== workoutExerciseId),
+      },
+    });
+    schedulePersist(get());
+  },
+
+  moveExerciseInActive: (workoutExerciseId, direction) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    const idx = aw.exercises.findIndex((e) => e.id === workoutExerciseId);
+    if (idx === -1) return;
+    const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= aw.exercises.length) return;
+    const copy = [...aw.exercises];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(targetIdx, 0, moved);
+    set({ activeWorkout: { ...aw, exercises: copy } });
+    schedulePersist(get());
+  },
+
+  toggleSupersetWithNext: (workoutExerciseId) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    const idx = aw.exercises.findIndex((e) => e.id === workoutExerciseId);
+    if (idx === -1 || idx >= aw.exercises.length - 1) return;
+
+    const current = aw.exercises[idx];
+    const next = aw.exercises[idx + 1];
+    const copy = [...aw.exercises];
+
+    if (current.supersetGroupId && current.supersetGroupId === next.supersetGroupId) {
+      copy[idx] = { ...current, supersetGroupId: null };
+      copy[idx + 1] = { ...next, supersetGroupId: null };
+    } else {
+      const groupId = current.supersetGroupId || next.supersetGroupId || uid('ss');
+      copy[idx] = { ...current, supersetGroupId: groupId };
+      copy[idx + 1] = { ...next, supersetGroupId: groupId };
+    }
+
+    set({ activeWorkout: { ...aw, exercises: copy } });
+    schedulePersist(get());
+  },
+
+  updateExerciseRestSeconds: (workoutExerciseId, seconds) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    set({
+      activeWorkout: {
+        ...aw,
+        exercises: aw.exercises.map((e) =>
+          e.id === workoutExerciseId ? { ...e, restSeconds: Math.max(15, seconds) } : e
+        ),
+      },
+    });
+    schedulePersist(get());
+  },
+
+  updateExerciseNote: (workoutExerciseId, exerciseId, note) => {
+    const { activeWorkout, exerciseNotes } = get();
+    if (!activeWorkout) return;
+    set({
+      exerciseNotes: { ...exerciseNotes, [exerciseId]: note },
+      activeWorkout: {
+        ...activeWorkout,
+        exercises: activeWorkout.exercises.map((e) =>
+          e.id === workoutExerciseId ? { ...e, notes: note } : e
+        ),
+      },
+    });
+    schedulePersist(get());
+  },
+
+  addSetToExercise: (workoutExerciseId, type = 'normal') => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    const exercises = aw.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      const prev = ex.sets[ex.sets.length - 1];
+      const newSet: SetEntry = {
+        id: uid('set'),
+        type,
+        weight: prev?.weight ?? null,
+        reps: prev?.reps ?? ex.targetRepMin ?? 10,
+        rir: prev?.rir ?? ex.targetRir ?? 2,
+        completed: false,
+      };
+      return { ...ex, sets: [...ex.sets, newSet] };
+    });
+    set({ activeWorkout: { ...aw, exercises } });
+    schedulePersist(get());
+  },
+
+  insertWarmupSets: (workoutExerciseId, warmups) => {
+    const aw = get().activeWorkout;
+    if (!aw || warmups.length === 0) return;
+    const exercises = aw.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      const nonWarmups = ex.sets.filter((s) => s.type !== 'warmup');
+      const warmupEntries: SetEntry[] = warmups.map((w) => ({
+        id: uid('wset'),
+        type: 'warmup',
+        weight: w.weight,
+        reps: w.reps,
+        rir: null,
+        completed: false,
+      }));
+      return { ...ex, sets: [...warmupEntries, ...nonWarmups] };
+    });
+    set({ activeWorkout: { ...aw, exercises } });
+    schedulePersist(get());
+  },
+
+  updateSet: (workoutExerciseId, setId, patch) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    const exercises = aw.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      return {
+        ...ex,
+        sets: ex.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)),
+      };
+    });
+    const totals = computeSessionTotals({ ...aw, exercises });
+    set({
+      activeWorkout: {
+        ...aw,
+        exercises,
+        totalVolume: totals.totalVolume,
+        completedSets: totals.completedSets,
+      },
+    });
+    schedulePersist(get());
+  },
+
+  toggleSetComplete: (workoutExerciseId, setId) => {
+    const { activeWorkout, settings, getAllExercises } = get();
+    if (!activeWorkout) return;
+
+    let justCompleted = false;
+    let restSec = settings.defaultRestSeconds;
+    let exName = '';
+
+    const allEx = getAllExercises();
+    const exercises = activeWorkout.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      restSec = ex.restSeconds || settings.defaultRestSeconds;
+      exName = allEx.find((e) => e.id === ex.exerciseId)?.name ?? '';
+
+      return {
+        ...ex,
+        sets: ex.sets.map((s) => {
+          if (s.id !== setId) return s;
+          const nextDone = !s.completed;
+          justCompleted = nextDone;
+          return {
+            ...s,
+            completed: nextDone,
+            completedAt: nextDone ? Date.now() : undefined,
+          };
+        }),
+      };
+    });
+
+    const totals = computeSessionTotals({ ...activeWorkout, exercises });
+    set({
+      activeWorkout: {
+        ...activeWorkout,
+        exercises,
+        totalVolume: totals.totalVolume,
+        completedSets: totals.completedSets,
+      },
+    });
+
+    if (justCompleted) {
+      playSetCheckClick(settings.soundEnabled);
+      if (settings.autoStartRestTimer) {
+        get().startRestTimer(restSec, exName);
+      }
+    }
+    schedulePersist(get());
+  },
+
+  deleteSet: (workoutExerciseId, setId) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    const exercises = aw.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      return { ...ex, sets: ex.sets.filter((s) => s.id !== setId) };
+    });
+    const totals = computeSessionTotals({ ...aw, exercises });
+    set({
+      activeWorkout: {
+        ...aw,
+        exercises,
+        totalVolume: totals.totalVolume,
+        completedSets: totals.completedSets,
+      },
+    });
+    schedulePersist(get());
+  },
+
+  finishActiveWorkout: (options) => {
+    const { activeWorkout, workouts, splits } = get();
+    if (!activeWorkout) return null;
+
+    const now = Date.now();
+    const durationSec = Math.max(60, Math.round((now - activeWorkout.startedAt) / 1000));
+
+    // Keep exercises that have at least one completed set
+    const cleanedExercises = activeWorkout.exercises
+      .map((ex) => ({
+        ...ex,
+        sets: ex.sets.filter((s) => s.completed),
+      }))
+      .filter((ex) => ex.sets.length > 0);
+
+    const rawFinished: WorkoutSession = {
+      ...activeWorkout,
+      finishedAt: now,
+      durationSec,
+      notes: options?.notes ?? activeWorkout.notes,
+      exercises: cleanedExercises,
+    };
+
+    const annotated = annotateSessionPRs(rawFinished, workouts);
+
+    // Advance nextRoutineIndex on matching split and optionally update routine template
+    const nextSplits = splits.map((split) => {
+      if (split.id !== activeWorkout.splitId) return split;
+      const rIdx = split.routines.findIndex((r) => r.id === activeWorkout.routineId);
+      const nextRoutineIndex =
+        rIdx >= 0 && split.routines.length > 0 ? (rIdx + 1) % split.routines.length : split.nextRoutineIndex;
+
+      let routines = split.routines;
+      if (options?.updateTemplate && rIdx >= 0 && activeWorkout.exercises.length > 0) {
+        routines = split.routines.map((r, idx) => {
+          if (idx !== rIdx) return r;
+          return {
+            ...r,
+            exercises: activeWorkout.exercises.map((we) => ({
+              id: we.id,
+              exerciseId: we.exerciseId,
+              defaultSets: Math.max(1, we.sets.filter((s) => s.type !== 'warmup').length || we.sets.length),
+              targetRepMin: we.targetRepMin ?? 8,
+              targetRepMax: we.targetRepMax ?? 12,
+              targetRir: we.targetRir ?? 2,
+              restSeconds: we.restSeconds,
+              supersetGroupId: we.supersetGroupId ?? null,
+              notes: we.notes,
+            })),
+          };
+        });
+      }
+
+      return { ...split, routines, nextRoutineIndex };
+    });
+
+    set({
+      workouts: [annotated, ...workouts],
+      splits: nextSplits,
+      activeWorkout: null,
+      showActiveWorkoutScreen: false,
+      lastFinishedWorkout: annotated,
+      restTimer: { active: false, startedAt: 0, endsAt: 0, totalSeconds: 120 },
+    });
+    schedulePersist(get());
+    return annotated;
+  },
+
+  discardActiveWorkout: () => {
+    set({
+      activeWorkout: null,
+      showActiveWorkoutScreen: false,
+      restTimer: { active: false, startedAt: 0, endsAt: 0, totalSeconds: 120 },
+    });
+    schedulePersist(get());
+  },
+
+  startRestTimer: (seconds, exerciseName) => {
+    const now = Date.now();
+    const clamped = Math.max(10, seconds);
+    set({
+      restTimer: {
+        active: true,
+        startedAt: now,
+        endsAt: now + clamped * 1000,
+        totalSeconds: clamped,
+        exerciseName,
+      },
+    });
+  },
+
+  adjustRestTimer: (deltaSeconds) => {
+    const rt = get().restTimer;
+    if (!rt.active) return;
+    const now = Date.now();
+    const nextEnds = Math.max(now + 1000, rt.endsAt + deltaSeconds * 1000);
+    const nextTotal = Math.max(10, Math.round((nextEnds - rt.startedAt) / 1000));
+    set({
+      restTimer: {
+        ...rt,
+        endsAt: nextEnds,
+        totalSeconds: Math.max(rt.totalSeconds, nextTotal),
+      },
+    });
+  },
+
+  stopRestTimer: () => {
+    set({
+      restTimer: {
+        active: false,
+        startedAt: 0,
+        endsAt: 0,
+        totalSeconds: get().settings.defaultRestSeconds,
+      },
+    });
+  },
+
+  setActiveSplit: (splitId) => {
+    set({
+      splits: get().splits.map((s) => ({ ...s, isActive: s.id === splitId })),
+    });
+    schedulePersist(get());
+  },
+
+  createSplit: (name, description, daysPerWeek) => {
+    const newSplit: WorkoutSplit = {
+      id: uid('split'),
+      name: name.trim() || 'Custom Split',
+      description: description.trim() || 'Custom training split',
+      daysPerWeek,
+      routines: [],
+      createdAt: Date.now(),
+      isActive: false,
+      nextRoutineIndex: 0,
+    };
+    set({ splits: [newSplit, ...get().splits] });
+    schedulePersist(get());
+    return newSplit;
+  },
+
+  updateSplitMeta: (splitId, patch) => {
+    set({
+      splits: get().splits.map((s) => (s.id === splitId ? { ...s, ...patch } : s)),
+    });
+    schedulePersist(get());
+  },
+
+  deleteSplit: (splitId) => {
+    const remaining = get().splits.filter((s) => s.id !== splitId);
+    if (remaining.length > 0 && !remaining.some((s) => s.isActive)) {
+      remaining[0] = { ...remaining[0], isActive: true };
+    }
+    set({ splits: remaining });
+    schedulePersist(get());
+  },
+
+  duplicateSplit: (splitId) => {
+    const orig = get().splits.find((s) => s.id === splitId);
+    if (!orig) return;
+    const copy: WorkoutSplit = {
+      ...orig,
+      id: uid('split'),
+      name: `${orig.name} (Copy)`,
+      createdAt: Date.now(),
+      isActive: false,
+      nextRoutineIndex: 0,
+      routines: orig.routines.map((r) => ({
+        ...r,
+        id: uid('rt'),
+        exercises: r.exercises.map((e) => ({ ...e, id: uid('re') })),
+      })),
+    };
+    set({ splits: [copy, ...get().splits] });
+    schedulePersist(get());
+  },
+
+  upsertRoutine: (splitId, routine) => {
+    set({
+      splits: get().splits.map((s) => {
+        if (s.id !== splitId) return s;
+        const exists = s.routines.some((r) => r.id === routine.id);
+        const routines = exists
+          ? s.routines.map((r) => (r.id === routine.id ? routine : r))
+          : [...s.routines, routine];
+        return { ...s, routines };
+      }),
+    });
+    schedulePersist(get());
+  },
+
+  deleteRoutine: (splitId, routineId) => {
+    set({
+      splits: get().splits.map((s) => {
+        if (s.id !== splitId) return s;
+        const routines = s.routines.filter((r) => r.id !== routineId);
+        return {
+          ...s,
+          routines,
+          nextRoutineIndex: Math.min(s.nextRoutineIndex, Math.max(0, routines.length - 1)),
+        };
+      }),
+    });
+    schedulePersist(get());
+  },
+
+  addCustomExercise: (input) => {
+    const ex: Exercise = {
+      ...input,
+      id: uid('cex'),
+      isCustom: true,
+    };
+    set({ customExercises: [ex, ...get().customExercises] });
+    schedulePersist(get());
+    return ex;
+  },
+
+  duplicateExercise: (exerciseId) => {
+    const orig = get().getAllExercises().find((e) => e.id === exerciseId);
+    if (!orig) return null;
+    const copy: Exercise = {
+      ...orig,
+      id: uid('cex'),
+      name: `${orig.name} (Custom)`,
+      isCustom: true,
+    };
+    set({ customExercises: [copy, ...get().customExercises] });
+    schedulePersist(get());
+    return copy;
+  },
+
+  deleteCustomExercise: (exerciseId) => {
+    set({
+      customExercises: get().customExercises.filter((e) => e.id !== exerciseId),
+    });
+    schedulePersist(get());
+  },
+
+  deleteWorkout: (workoutId) => {
+    set({ workouts: get().workouts.filter((w) => w.id !== workoutId) });
+    schedulePersist(get());
+  },
+
+  addBodyMetric: (entry) => {
+    const next: BodyMetricEntry = {
+      ...entry,
+      id: uid('bm'),
+      timestamp: Date.parse(entry.date) || Date.now(),
+    };
+    const filtered = get().bodyMetrics.filter((b) => b.date !== entry.date);
+    set({
+      bodyMetrics: [next, ...filtered].sort((a, b) => b.timestamp - a.timestamp),
+    });
+    schedulePersist(get());
+  },
+
+  deleteBodyMetric: (id) => {
+    set({ bodyMetrics: get().bodyMetrics.filter((b) => b.id !== id) });
+    schedulePersist(get());
+  },
+
+  updateSettings: (patch) => {
+    set({ settings: { ...get().settings, ...patch } });
+    schedulePersist(get());
+  },
+
+  loadSampleData: () => {
+    const demo = createDemoHistory();
+    const existingNonDemo = get().workouts.filter((w) => !w.id.startsWith('demo_'));
+    const existingNonDemoBm = get().bodyMetrics.filter((b) => !b.id.startsWith('bm_'));
+
+    // Annotate demo sessions chronologically for PR flags
+    const sortedDemo = [...demo.workouts].sort((a, b) => a.startedAt - b.startedAt);
+    const annotated: WorkoutSession[] = [];
+    for (const s of sortedDemo) {
+      annotated.push(annotateSessionPRs(s, annotated));
+    }
+
+    set({
+      workouts: [...annotated.reverse(), ...existingNonDemo],
+      bodyMetrics: [...demo.bodyMetrics, ...existingNonDemoBm].sort((a, b) => b.timestamp - a.timestamp),
+    });
+    schedulePersist(get());
+  },
+
+  clearSampleData: () => {
+    set({
+      workouts: get().workouts.filter((w) => !w.id.startsWith('demo_')),
+      bodyMetrics: get().bodyMetrics.filter((b) => !b.id.startsWith('bm_')),
+    });
+    schedulePersist(get());
+  },
+
+  importBackupJSON: (raw) => {
+    const parsed = parseFullBackupJSON(raw);
+    set({
+      version: parsed.version ?? 1,
+      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      customExercises: parsed.customExercises ?? [],
+      splits: parsed.splits.length > 0 ? parsed.splits : createStarterSplits(),
+      workouts: parsed.workouts ?? [],
+      activeWorkout: parsed.activeWorkout ?? null,
+      bodyMetrics: parsed.bodyMetrics ?? [],
+      exerciseNotes: parsed.exerciseNotes ?? {},
+    });
+    schedulePersist(get());
+  },
+
+  importFromCSV: (csvText) => {
+    const { getAllExercises, settings, workouts, customExercises } = get();
+    const result = importWorkoutsFromCSV(csvText, getAllExercises(), settings.unit);
+    set({
+      customExercises: [...result.newCustomExercises, ...customExercises],
+      workouts: [...result.workouts, ...workouts].sort((a, b) => b.startedAt - a.startedAt),
+    });
+    schedulePersist(get());
+    return {
+      importedWorkouts: result.workouts.length,
+      newExercises: result.newCustomExercises.length,
+      sourceFormat: result.sourceFormat,
+    };
+  },
+
+  resetAllData: async () => {
+    await webStorageAdapter.clear();
+    set({ ...getDefaultPersistedState(), hydrated: true, showActiveWorkoutScreen: false });
+    schedulePersist(get());
+  },
+}));

@@ -1,0 +1,501 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  Copy,
+  Download,
+  FileSpreadsheet,
+  Plus,
+  Search,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { ExercisePickerModal } from '../components/ExercisePickerModal';
+import { exportFullBackupJSON, exportWorkoutsToCSV } from '../core/csvPortability';
+import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../core/types';
+import type { MuscleGroup } from '../core/types';
+import { useStore } from '../store/useStore';
+
+function downloadTextFile(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function LibrarySettingsPage() {
+  const settings = useStore((s) => s.settings);
+  const workouts = useStore((s) => s.workouts);
+  const customExercises = useStore((s) => s.customExercises);
+  const splits = useStore((s) => s.splits);
+  const bodyMetrics = useStore((s) => s.bodyMetrics);
+  const exerciseNotes = useStore((s) => s.exerciseNotes);
+  const activeWorkout = useStore((s) => s.activeWorkout);
+  const version = useStore((s) => s.version);
+
+  const getAllExercises = useStore((s) => s.getAllExercises);
+  const duplicateExercise = useStore((s) => s.duplicateExercise);
+  const deleteCustomExercise = useStore((s) => s.deleteCustomExercise);
+  const updateSettings = useStore((s) => s.updateSettings);
+  const loadSampleData = useStore((s) => s.loadSampleData);
+  const clearSampleData = useStore((s) => s.clearSampleData);
+  const importBackupJSON = useStore((s) => s.importBackupJSON);
+  const importFromCSV = useStore((s) => s.importFromCSV);
+  const resetAllData = useStore((s) => s.resetAllData);
+
+  const [tab, setTab] = useState<'exercises' | 'settings'>('exercises');
+  const [search, setSearch] = useState('');
+  const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'all'>('all');
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
+
+  const allExercises = getAllExercises();
+  const hasSampleData = workouts.some((w) => w.id.startsWith('demo_'));
+
+  const filteredExercises = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allExercises.filter((ex) => {
+      if (muscleFilter !== 'all' && ex.primaryMuscle !== muscleFilter) return false;
+      if (!q) return true;
+      return (
+        ex.name.toLowerCase().includes(q) ||
+        MUSCLE_LABELS[ex.primaryMuscle].toLowerCase().includes(q) ||
+        EQUIPMENT_LABELS[ex.equipment].toLowerCase().includes(q)
+      );
+    });
+  }, [allExercises, muscleFilter, search]);
+
+  const handleExportJSON = () => {
+    const content = exportFullBackupJSON({
+      version,
+      settings,
+      customExercises,
+      splits,
+      workouts,
+      activeWorkout,
+      bodyMetrics,
+      exerciseNotes,
+    });
+    downloadTextFile(`repforge-backup-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json');
+    setStatusMsg('Full JSON backup downloaded.');
+  };
+
+  const handleExportCSV = () => {
+    const content = exportWorkoutsToCSV(workouts, allExercises);
+    downloadTextFile(`repforge-workouts-${new Date().toISOString().slice(0, 10)}.csv`, content, 'text/csv');
+    setStatusMsg('Workout history exported to CSV.');
+  };
+
+  const handleImportJSON = async (file: File) => {
+    try {
+      const text = await file.text();
+      importBackupJSON(text);
+      setStatusMsg('Backup restored successfully!');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Failed to parse backup JSON.');
+    }
+  };
+
+  const handleImportCSV = async (file: File) => {
+    try {
+      const text = await file.text();
+      const res = importFromCSV(text);
+      setStatusMsg(
+        `Imported ${res.importedWorkouts} workouts (${res.sourceFormat.toUpperCase()} format)${res.newExercises > 0 ? ` + ${res.newExercises} custom exercises` : ''}.`
+      );
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Failed to import CSV.');
+    }
+  };
+
+  return (
+    <div>
+      <header className="page-header">
+        <div>
+          <h1 className="page-title">{tab === 'exercises' ? 'Exercise Library' : 'Settings & Data'}</h1>
+          <p className="page-subtitle">
+            {tab === 'exercises'
+              ? `${allExercises.length} exercises (${customExercises.length} custom)`
+              : 'Preferences, backups & CSV import'}
+          </p>
+        </div>
+        {tab === 'exercises' && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreateModal(true)}>
+            <Plus size={14} /> Custom
+          </button>
+        )}
+      </header>
+
+      <div className="segmented" style={{ marginBottom: 16 }}>
+        <button
+          id="library-subtab-exercises"
+          type="button"
+          className={`segmented-btn ${tab === 'exercises' ? 'active' : ''}`}
+          onClick={() => setTab('exercises')}
+        >
+          Exercises
+        </button>
+        <button
+          id="library-subtab-settings"
+          type="button"
+          className={`segmented-btn ${tab === 'settings' ? 'active' : ''}`}
+          onClick={() => setTab('settings')}
+        >
+          Settings & Data
+        </button>
+      </div>
+
+      {tab === 'exercises' ? (
+        <>
+          <div style={{ position: 'relative', marginBottom: 10 }}>
+            <Search
+              size={16}
+              style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+            />
+            <input
+              className="input"
+              style={{ paddingLeft: 38 }}
+              placeholder="Search exercises, muscles, equipment..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          <div className="h-scroll" style={{ marginBottom: 12 }}>
+            {(['all', 'chest', 'lats', 'upper_back', 'front_delts', 'side_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs'] as (MuscleGroup | 'all')[]).map(
+              (m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`chip ${muscleFilter === m ? 'chip-cobalt' : ''}`}
+                  style={{ padding: '6px 12px' }}
+                  onClick={() => setMuscleFilter(m)}
+                >
+                  {m === 'all' ? 'All' : MUSCLE_LABELS[m]}
+                </button>
+              )
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {filteredExercises.map((ex) => (
+              <div key={ex.id} className="card-compact">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                      {ex.name}
+                      {ex.isCustom && (
+                        <span className="chip chip-cobalt" style={{ marginLeft: 7, padding: '1px 7px', fontSize: 10 }}>
+                          Custom
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: 'var(--cobalt-bright)', marginTop: 2 }}>
+                      {MUSCLE_LABELS[ex.primaryMuscle]}
+                      {ex.secondaryMuscles.length > 0 &&
+                        ` · ${ex.secondaryMuscles.map((s) => MUSCLE_LABELS[s]).join(', ')}`}
+                      {' · '}
+                      <span style={{ color: 'var(--text-muted)' }}>{EQUIPMENT_LABELS[ex.equipment]}</span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      style={{ width: 30, height: 30, minHeight: 30 }}
+                      onClick={() => duplicateExercise(ex.id)}
+                      title="Duplicate as custom variation"
+                      aria-label={`Duplicate ${ex.name}`}
+                    >
+                      <Copy size={13} />
+                    </button>
+                    {ex.isCustom && (
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        style={{ width: 30, height: 30, minHeight: 30 }}
+                        onClick={() => deleteCustomExercise(ex.id)}
+                        title="Delete custom exercise"
+                        aria-label={`Delete ${ex.name}`}
+                      >
+                        <Trash2 size={13} color="var(--danger)" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {ex.cues && (
+                  <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                    {ex.cues}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {statusMsg && (
+            <div className="card-compact" style={{ background: 'var(--emerald-dim)', borderColor: 'hsla(156, 74%, 46%, 0.35)', color: 'var(--emerald)', fontSize: 13, fontWeight: 600 }}>
+              {statusMsg}
+            </div>
+          )}
+
+          {/* Training Preferences */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Training Preferences</div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Weight Unit</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Barbell & progression increments adapt automatically</div>
+              </div>
+              <div className="segmented" style={{ width: 116 }}>
+                <button
+                  type="button"
+                  className={`segmented-btn ${settings.unit === 'lbs' ? 'active' : ''}`}
+                  style={{ minHeight: 30, fontSize: 12 }}
+                  onClick={() => updateSettings({ unit: 'lbs' })}
+                >
+                  lbs
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${settings.unit === 'kg' ? 'active' : ''}`}
+                  style={{ minHeight: 30, fontSize: 12 }}
+                  onClick={() => updateSettings({ unit: 'kg' })}
+                >
+                  kg
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Effort Tracking</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>RIR (Reps in Reserve) powers smart overload</div>
+              </div>
+              <div className="segmented" style={{ width: 152 }}>
+                {(['rir', 'rpe', 'off'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`segmented-btn ${settings.intensityMetric === m ? 'active' : ''}`}
+                    style={{ minHeight: 30, fontSize: 11.5, textTransform: 'uppercase' }}
+                    onClick={() => updateSettings({ intensityMetric: m })}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Default Rest Timer</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Auto-starts when you check a set</div>
+              </div>
+              <select
+                className="input mono"
+                style={{ width: 96, minHeight: 36 }}
+                value={settings.defaultRestSeconds}
+                onChange={(e) => updateSettings({ defaultRestSeconds: Number(e.target.value) })}
+              >
+                {[60, 90, 120, 150, 180, 240].map((s) => (
+                  <option key={s} value={s}>{s}s</option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>Weekly Workout Goal</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Tracks weekly ring & streak</div>
+              </div>
+              <select
+                className="input mono"
+                style={{ width: 96, minHeight: 36 }}
+                value={settings.weeklyGoalWorkouts}
+                onChange={(e) => updateSettings({ weeklyGoalWorkouts: Number(e.target.value) })}
+              >
+                {[2, 3, 4, 5, 6, 7].map((d) => (
+                  <option key={d} value={d}>{d} / wk</option>
+                ))}
+              </select>
+            </div>
+
+            {[
+              {
+                key: 'autoStartRestTimer' as const,
+                title: 'Auto-Start Rest Timer',
+                desc: 'Launch countdown automatically when checking a set',
+              },
+              {
+                key: 'soundEnabled' as const,
+                title: 'Timer Chime & Click Sound',
+                desc: 'Web Audio chime when rest completes',
+              },
+              {
+                key: 'keepScreenAwake' as const,
+                title: 'Keep Screen Awake',
+                desc: 'Uses Wake Lock during active gym sessions',
+              },
+            ].map((item) => (
+              <label
+                key={item.key}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}
+              >
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.desc}</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings[item.key]}
+                  onChange={(e) => updateSettings({ [item.key]: e.target.checked })}
+                  style={{ width: 20, height: 20, accentColor: 'var(--cobalt)' }}
+                />
+              </label>
+            ))}
+          </div>
+
+          {/* Data Ownership, Backup & CSV Import */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Data Portability & Backups</div>
+            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              100% stored offline on your device via IndexedDB. Export anytime or import history from Hevy or Strong CSV.
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 4 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJSON}>
+                <Download size={14} /> Backup JSON
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => jsonInputRef.current?.click()}
+              >
+                <Upload size={14} /> Restore JSON
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCSV}>
+                <FileSpreadsheet size={14} /> Export CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => csvInputRef.current?.click()}
+              >
+                <Upload size={14} /> Import Hevy/Strong
+              </button>
+            </div>
+
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept="application/json,.json"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImportJSON(f);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={csvInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleImportCSV(f);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          {/* Sample Data & Reset */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>Sample Data & Reset</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {hasSampleData ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    clearSampleData();
+                    setStatusMsg('Sample workouts cleared. Ready for your real lifts!');
+                  }}
+                >
+                  Clear Sample Data
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    loadSampleData();
+                    setStatusMsg('Loaded 3 weeks of sample workouts.');
+                  }}
+                >
+                  <Sparkles size={14} /> Load Sample History
+                </button>
+              )}
+
+              {!confirmReset ? (
+                <button
+                  type="button"
+                  className="btn btn-danger-soft btn-sm"
+                  onClick={() => setConfirmReset(true)}
+                >
+                  Reset App
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-danger-soft btn-sm"
+                  onClick={async () => {
+                    await resetAllData();
+                    setConfirmReset(false);
+                    setStatusMsg('All app data reset to defaults.');
+                  }}
+                >
+                  Confirm Wipe
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* iPhone Install Guide */}
+          <div className="card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <Smartphone size={16} color="var(--cobalt-bright)" />
+              <span style={{ fontWeight: 800, fontSize: 14.5 }}>Install on iPhone (Full-Screen App)</span>
+            </div>
+            <ol style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+              <li>Open your hosted RepForge URL in <strong>Safari</strong> on iPhone.</li>
+              <li>Tap the <strong>Share</strong> button (square with up arrow) at the bottom.</li>
+              <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+              <li>Launch RepForge from your home screen — works offline with zero browser chrome!</li>
+            </ol>
+          </div>
+        </div>
+      )}
+
+      {showCreateModal && (
+        <ExercisePickerModal
+          title="Exercise Library"
+          onSelect={() => setShowCreateModal(false)}
+          onClose={() => setShowCreateModal(false)}
+        />
+      )}
+    </div>
+  );
+}

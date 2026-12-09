@@ -1,0 +1,57 @@
+:root {
+  /* Obsidian Dark Athletic Palette */
+  --bg-base: hsl(222, 34%, 6%);
+  --bg-surface: hsl(222, 28%, 9.5%);
+  --bg-card: hsl(222, 24%, 13%);
+  --bg-card-hover: hsl(222, 23%, 16%);
+  --bg-input: hsl(223, 30%, 8.5%);
+  --bg-glass: hsla(222, 30%, 9%, 0.88);
+
+  /* Electric Cobalt Blue Primary Accent */
+  --cobalt: hsl(221, 92%, 56%);
+  --cobalt-bright: hsl(217, 98%, 65%);
+  --cobalt-deep: hsl(224, 82%, 44%);
+  --cobalt-dim: hsla(221, 92%, 56%, 0.14);
+  --cobalt-dim-strong: hsla(221, 92%, 56%, 0.24);
+
+  /* Semantic Athletic Accents */
+  --emerald: hsl(156, 74%, 46%);
+  --emerald-dim: hsla(156, 74%, 46%, 0.14);
+  --emerald-row: hsla(156, 74%, 46%, 0.1);
+  --amber: hsl(38, 95%, 56%);
+  --amber-dim: hsla(38, 95%, 56%, 0.15);
+  --cyan: hsl(192, 90%, 52%);
+  --cyan-dim: hsla(192, 90%, 52%, 0.14);
+  --danger: hsl(354, 82%, 60%);
+  --danger-dim: hsla(354, 82%, 60%, 0.14);
+
+  /* Typography Hierarchy */
+  --text-primary: hsl(214, 34%, 96%);
+  --text-secondary: hsl(215, 19%, 67%);
+  --text-muted: hsl(215, 15%, 47%);
+
+  /* Structural Borders & Elevation */
+  --border-subtle: hsla(214, 34%, 90%, 0.075);
+  --border-medium: hsla(214, 34%, 90%, 0.13);
+  --border-focus: hsla(221, 92%, 62%, 0.7);
+  --shadow-card: 0 8px 24px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  --shadow-sheet: 0 -12px 40px rgba(0, 0, 0, 0.7);
+  --shadow-cobalt: 0 8px 24px -6px hsla(221, 92%, 56%, 0.42);
+
+  /* Radii & Spacing */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* Fonts */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Layout */
+  --nav-height: 68px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
