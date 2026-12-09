@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tempo-v3';
+const CACHE_NAME = 'tempo-v4';
 const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {

@@ -10,6 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
+import { RoutinePreviewModal } from '../components/RoutinePreviewModal';
 import {
   computeMuscleWeeklyStats,
   getAllExercisePRs,
@@ -17,6 +18,7 @@ import {
   getWeeklyWorkoutCount,
 } from '../core/analytics';
 import { MUSCLE_LABELS } from '../core/types';
+import type { RoutineTemplate, WorkoutSplit } from '../core/types';
 import { useStore } from '../store/useStore';
 
 export function TodayPage() {
@@ -32,6 +34,7 @@ export function TodayPage() {
   const loadSampleData = useStore((s) => s.loadSampleData);
 
   const [showPlateCalc, setShowPlateCalc] = useState(false);
+  const [previewTarget, setPreviewTarget] = useState<{ split: WorkoutSplit; routine: RoutineTemplate } | null>(null);
 
   const allExercises = getAllExercises();
   const exMap = useMemo(() => new Map(allExercises.map((e) => [e.id, e])), [allExercises]);
@@ -64,12 +67,8 @@ export function TodayPage() {
       .slice(0, 4);
   }, [workouts, allExercises]);
 
-  const handleLaunchRoutine = (splitId: string, routineId: string) => {
-    if (activeWorkout) {
-      setShowActiveWorkoutScreen(true);
-      return;
-    }
-    startRoutineWorkout(splitId, routineId);
+  const handleSelectRoutine = (split: WorkoutSplit, routine: RoutineTemplate) => {
+    setPreviewTarget({ split, routine });
   };
 
   const handleLaunchEmpty = () => {
@@ -182,10 +181,10 @@ export function TodayPage() {
             id="start-next-workout-btn"
             type="button"
             className="btn btn-primary btn-block"
-            onClick={() => handleLaunchRoutine(activeSplit.id, nextRoutine.id)}
+            onClick={() => handleSelectRoutine(activeSplit, nextRoutine)}
           >
             <Play size={17} fill="currentColor" />
-            Start {nextRoutine.name}
+            Preview & Start {nextRoutine.name}
           </button>
         </div>
       ) : null}
@@ -217,7 +216,7 @@ export function TodayPage() {
                     borderColor: isNext ? 'hsla(221, 92%, 62%, 0.45)' : 'var(--border-subtle)',
                     flexShrink: 0,
                   }}
-                  onClick={() => handleLaunchRoutine(activeSplit.id, rt.id)}
+                  onClick={() => handleSelectRoutine(activeSplit, rt)}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                     <span className="mono" style={{ fontSize: 10.5, color: isNext ? 'var(--cobalt-bright)' : 'var(--text-muted)', fontWeight: 700 }}>
@@ -399,6 +398,16 @@ export function TodayPage() {
           unit={settings.unit}
           defaultBarWeight={settings.unit === 'lbs' ? settings.barbellWeightLbs : settings.barbellWeightKg}
           onClose={() => setShowPlateCalc(false)}
+        />
+      )}
+
+      {previewTarget && (
+        <RoutinePreviewModal
+          split={previewTarget.split}
+          routine={previewTarget.routine}
+          onConfirmStart={() => startRoutineWorkout(previewTarget.split.id, previewTarget.routine.id)}
+          onResumeActive={() => setShowActiveWorkoutScreen(true)}
+          onClose={() => setPreviewTarget(null)}
         />
       )}
     </div>

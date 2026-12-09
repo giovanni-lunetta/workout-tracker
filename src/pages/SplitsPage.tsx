@@ -10,12 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
-import type { RoutineExerciseTemplate, RoutineTemplate } from '../core/types';
+import { RoutinePreviewModal } from '../components/RoutinePreviewModal';
+import type { RoutineExerciseTemplate, RoutineTemplate, WorkoutSplit } from '../core/types';
 import { useStore } from '../store/useStore';
 
 export function SplitsPage() {
   const splits = useStore((s) => s.splits);
-  const activeWorkout = useStore((s) => s.activeWorkout);
   const getAllExercises = useStore((s) => s.getAllExercises);
   const setActiveSplit = useStore((s) => s.setActiveSplit);
   const createSplit = useStore((s) => s.createSplit);
@@ -33,6 +33,10 @@ export function SplitsPage() {
 
   const [editingRoutine, setEditingRoutine] = useState<{
     splitId: string;
+    routine: RoutineTemplate;
+  } | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<{
+    split: WorkoutSplit;
     routine: RoutineTemplate;
   } | null>(null);
   const [showExPicker, setShowExPicker] = useState(false);
@@ -190,7 +194,11 @@ export function SplitsPage() {
                     gap: 10,
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
+                  <button
+                    type="button"
+                    style={{ minWidth: 0, flex: 1, textAlign: 'left' }}
+                    onClick={() => setPreviewTarget({ split, routine: rt })}
+                  >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="mono" style={{ fontSize: 11, color: 'var(--cobalt-bright)', fontWeight: 700 }}>
                         D{rIdx + 1}
@@ -204,7 +212,7 @@ export function SplitsPage() {
                         ? rt.exercises.map((e) => exMap.get(e.exerciseId)?.name ?? e.exerciseId).join(' · ')
                         : 'No exercises yet'}
                     </div>
-                  </div>
+                  </button>
 
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     <button
@@ -220,14 +228,8 @@ export function SplitsPage() {
                       type="button"
                       className="btn btn-primary btn-sm"
                       style={{ padding: '0 10px' }}
-                      onClick={() => {
-                        if (activeWorkout) {
-                          setShowActiveWorkoutScreen(true);
-                        } else {
-                          startRoutineWorkout(split.id, rt.id);
-                        }
-                      }}
-                      aria-label={`Start ${rt.name}`}
+                      onClick={() => setPreviewTarget({ split, routine: rt })}
+                      aria-label={`Preview and start ${rt.name}`}
                     >
                       <Play size={13} fill="currentColor" />
                     </button>
@@ -507,6 +509,15 @@ export function SplitsPage() {
             });
           }}
           onClose={() => setShowExPicker(false)}
+        />
+      )}
+      {previewTarget && (
+        <RoutinePreviewModal
+          split={previewTarget.split}
+          routine={previewTarget.routine}
+          onConfirmStart={() => startRoutineWorkout(previewTarget.split.id, previewTarget.routine.id)}
+          onResumeActive={() => setShowActiveWorkoutScreen(true)}
+          onClose={() => setPreviewTarget(null)}
         />
       )}
     </div>
