@@ -11,7 +11,7 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: #05070b;
+  background-color: #000000;
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 15px;
@@ -51,7 +51,7 @@ input[type='number'] {
   width: 100%;
   display: flex;
   justify-content: center;
-  background: radial-gradient(circle at 50% 0%, hsl(222, 42%, 11%) 0%, #05070b 65%);
+  background: #000000;
 }
 
 .app-shell {
@@ -125,7 +125,7 @@ input[type='number'] {
 
 /* Cards & Surfaces */
 .card {
-  background: linear-gradient(180deg, hsl(222, 24%, 13.8%) 0%, hsl(222, 25%, 11.4%) 100%);
+  background: linear-gradient(180deg, #0e1015 0%, #090a0d 100%);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 16px;
@@ -140,8 +140,8 @@ input[type='number'] {
 }
 
 .hero-card {
-  background: linear-gradient(155deg, hsl(222, 34%, 15%) 0%, hsl(223, 30%, 10%) 100%);
-  border: 1px solid hsla(221, 92%, 62%, 0.25);
+  background: linear-gradient(155deg, #0b1120 0%, #06070a 65%, #050507 100%);
+  border: 1px solid hsla(221, 96%, 60%, 0.28);
   border-radius: var(--radius-xl);
   padding: 20px;
   box-shadow: var(--shadow-card);
@@ -152,11 +152,11 @@ input[type='number'] {
 .hero-card::after {
   content: '';
   position: absolute;
-  top: -50px;
-  right: -40px;
-  width: 170px;
-  height: 170px;
-  background: radial-gradient(circle, hsla(221, 92%, 56%, 0.22) 0%, transparent 70%);
+  top: -55px;
+  right: -45px;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, hsla(221, 96%, 56%, 0.22) 0%, transparent 70%);
   pointer-events: none;
 }
 
@@ -193,13 +193,13 @@ input[type='number'] {
 }
 
 .btn-secondary {
-  background: hsl(222, 22%, 17%);
+  background: #111319;
   color: var(--text-primary);
   border: 1px solid var(--border-medium);
 }
 
 .btn-secondary:hover {
-  background: hsl(222, 22%, 21%);
+  background: #181b24;
 }
 
 .btn-ghost {
@@ -209,7 +209,7 @@ input[type='number'] {
 
 .btn-ghost:hover {
   color: var(--text-primary);
-  background: hsla(214, 34%, 90%, 0.05);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .btn-emerald {
@@ -238,7 +238,7 @@ input[type='number'] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: hsl(222, 24%, 15%);
+  background: #0f1117;
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   transition: all 0.15s ease;
@@ -246,7 +246,7 @@ input[type='number'] {
 
 .btn-icon:hover {
   color: var(--text-primary);
-  background: hsl(222, 24%, 20%);
+  background: #171a23;
 }
 
 .btn-block {
@@ -262,7 +262,7 @@ input[type='number'] {
   border-radius: var(--radius-pill);
   font-size: 11.5px;
   font-weight: 600;
-  background: hsl(222, 22%, 17%);
+  background: #111319;
   color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
   white-space: nowrap;
@@ -411,15 +411,15 @@ input[type='number'] {
   transform: translateX(-50%);
   width: calc(100% - 24px);
   max-width: 436px;
-  background: linear-gradient(90deg, hsl(222, 48%, 16%) 0%, hsl(221, 56%, 20%) 100%);
-  border: 1px solid hsla(221, 92%, 62%, 0.45);
+  background: linear-gradient(90deg, #0a1020 0%, #0d162c 100%);
+  border: 1px solid hsla(221, 96%, 62%, 0.45);
   border-radius: var(--radius-md);
   padding: 10px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.85);
   z-index: 45;
   text-align: left;
 }
@@ -540,12 +540,12 @@ input[type='number'] {
 
 .set-cell-input:focus {
   border-color: var(--cobalt-bright);
-  background: hsl(222, 30%, 11%);
+  background: #0a0d14;
 }
 
 .set-row.completed .set-cell-input {
-  background: hsla(156, 40%, 14%, 0.45);
-  border-color: hsla(156, 74%, 46%, 0.25);
+  background: hsla(156, 42%, 11%, 0.55);
+  border-color: hsla(156, 76%, 46%, 0.28);
 }
 
 .set-prev-text {
@@ -564,7 +564,7 @@ input[type='number'] {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  background: hsl(222, 22%, 17%);
+  background: #12141b;
   border: 1px solid var(--border-medium);
   color: var(--text-muted);
   display: inline-flex;
@@ -595,7 +595,7 @@ input[type='number'] {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(3, 5, 10, 0.72);
+  background: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   z-index: 80;
@@ -648,11 +648,11 @@ input[type='number'] {
   transform: translateX(-50%);
   width: calc(100% - 28px);
   max-width: 432px;
-  background: linear-gradient(180deg, hsl(222, 32%, 14%) 0%, hsl(222, 36%, 10%) 100%);
-  border: 1px solid hsla(221, 92%, 62%, 0.45);
+  background: linear-gradient(180deg, #0b101d 0%, #050609 100%);
+  border: 1px solid hsla(221, 96%, 62%, 0.48);
   border-radius: var(--radius-lg);
   padding: 12px 14px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88);
   z-index: 70;
 }
 

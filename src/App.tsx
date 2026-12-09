@@ -30,9 +30,9 @@ export function App() {
           className="app-shell"
           style={{ alignItems: 'center', justifyContent: 'center', gap: 12 }}
         >
-          <img src="./icon-192.png" alt="RepForge" style={{ width: 56, height: 56, borderRadius: 16 }} />
+          <img src="./icon-192.png" alt="Tempo" style={{ width: 56, height: 56, borderRadius: 16 }} />
           <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-secondary)' }}>
-            Loading RepForge...
+            Loading Tempo...
           </div>
         </div>
       </div>

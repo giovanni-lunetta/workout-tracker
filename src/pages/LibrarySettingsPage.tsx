@@ -83,13 +83,13 @@ export function LibrarySettingsPage() {
       bodyMetrics,
       exerciseNotes,
     });
-    downloadTextFile(`repforge-backup-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json');
+    downloadTextFile(`tempo-backup-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json');
     setStatusMsg('Full JSON backup downloaded.');
   };
 
   const handleExportCSV = () => {
     const content = exportWorkoutsToCSV(workouts, allExercises);
-    downloadTextFile(`repforge-workouts-${new Date().toISOString().slice(0, 10)}.csv`, content, 'text/csv');
+    downloadTextFile(`tempo-workouts-${new Date().toISOString().slice(0, 10)}.csv`, content, 'text/csv');
     setStatusMsg('Workout history exported to CSV.');
   };
 
@@ -480,10 +480,10 @@ export function LibrarySettingsPage() {
               <span style={{ fontWeight: 800, fontSize: 14.5 }}>Install on iPhone (Full-Screen App)</span>
             </div>
             <ol style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
-              <li>Open your hosted RepForge URL in <strong>Safari</strong> on iPhone.</li>
+              <li>Open your hosted Tempo URL in <strong>Safari</strong> on iPhone.</li>
               <li>Tap the <strong>Share</strong> button (square with up arrow) at the bottom.</li>
               <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-              <li>Launch RepForge from your home screen — works offline with zero browser chrome!</li>
+              <li>Launch Tempo from your home screen — works offline with zero browser chrome!</li>
             </ol>
           </div>
         </div>

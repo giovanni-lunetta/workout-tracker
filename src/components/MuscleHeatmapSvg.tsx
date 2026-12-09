@@ -19,25 +19,25 @@ export function MuscleHeatmapSvg({
 
   const getFill = (m: MuscleGroup): string => {
     const s = byMuscle.get(m);
-    if (!s) return 'hsl(222, 20%, 19%)';
+    if (!s) return '#15171e';
 
     if (mode === 'volume') {
-      if (s.weeklySets <= 0) return 'hsl(222, 20%, 19%)';
+      if (s.weeklySets <= 0) return '#15171e';
       const ratio = Math.min(1.2, s.weeklySets / s.targetMin);
-      if (ratio < 0.5) return 'hsla(221, 88%, 56%, 0.35)';
-      if (ratio < 0.95) return 'hsla(221, 92%, 58%, 0.68)';
-      if (s.weeklySets <= s.targetMax) return 'hsl(217, 98%, 62%)';
-      return 'hsl(192, 90%, 52%)'; // High/peak weekly stimulus
+      if (ratio < 0.5) return 'hsla(221, 92%, 56%, 0.36)';
+      if (ratio < 0.95) return 'hsla(221, 96%, 58%, 0.7)';
+      if (s.weeklySets <= s.targetMax) return 'hsl(217, 100%, 62%)';
+      return 'hsl(192, 92%, 52%)'; // High/peak weekly stimulus
     }
 
     // Recovery freshness mode
-    if (s.recoveryPct >= 90) return 'hsl(156, 68%, 42%)'; // Fresh & ready
-    if (s.recoveryPct >= 60) return 'hsl(38, 92%, 54%)'; // Recovering
-    return 'hsl(354, 78%, 56%)'; // Recently trained / fatigued
+    if (s.recoveryPct >= 90) return 'hsl(156, 70%, 42%)'; // Fresh & ready
+    if (s.recoveryPct >= 60) return 'hsl(38, 94%, 54%)'; // Recovering
+    return 'hsl(354, 80%, 56%)'; // Recently trained / fatigued
   };
 
   const getStroke = (m: MuscleGroup): string =>
-    selectedMuscle === m ? '#FFFFFF' : 'hsl(222, 34%, 8%)';
+    selectedMuscle === m ? '#FFFFFF' : '#000000';
 
   const getStrokeWidth = (m: MuscleGroup): number => (selectedMuscle === m ? 2.2 : 1.1);
 

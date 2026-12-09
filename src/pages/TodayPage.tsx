@@ -89,12 +89,12 @@ export function TodayPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <img
             src="./icon-192.png"
-            alt="RepForge"
+            alt="Tempo"
             style={{ width: 38, height: 38, borderRadius: 11, border: '1px solid var(--border-medium)' }}
           />
           <div>
             <h1 className="page-title" style={{ fontSize: 21, lineHeight: 1.15 }}>
-              RepForge
+              Tempo
             </h1>
             <p className="page-subtitle" style={{ fontSize: 12 }}>
               {activeSplit ? `${activeSplit.name} · ${activeSplit.daysPerWeek}d/wk` : 'Strength & Split Tracker'}

@@ -1,4 +1,4 @@
-name: Deploy RepForge to GitHub Pages
+name: Deploy Tempo to GitHub Pages
 
 on:
   push:

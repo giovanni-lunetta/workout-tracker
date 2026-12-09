@@ -1,6 +1,9 @@
-# RepForge — Strength & Split Tracker (PWA)
+# Tempo — Strength & Split Tracker (PWA)
 
-An offline-first, mobile-first strength & hypertrophy workout tracking PWA built to deliver every feature typically locked behind \$30–\$300/yr fitness subscriptions — for **\$0 forever**.
+An offline-first, mobile-first strength & hypertrophy workout tracking PWA styled in true OLED pitch black + electric cobalt blue, built to deliver every feature typically locked behind \$30–\$300/yr fitness subscriptions — for **\$0 forever**.
+
+## Live App
+https://giovanni-lunetta.github.io/workout-tracker/
 
 ## Features
 - **Unlimited Splits & Routines**: Pre-loaded with Push/Pull/Legs (6-day), Upper/Lower (4-day), and Full Body (3-day), plus an unlimited custom split & routine builder with rep ranges, RIR targets, rest intervals, and supersets.
@@ -15,15 +18,4 @@ Business logic is strictly decoupled from DOM/browser APIs:
 - `src/core/` — Pure TypeScript domain models, 55+ exercise library, 1RM & plate calculators, progressive overload engine, muscle analytics, and CSV/JSON portability. Transfers 1:1 to React Native / Expo.
 - `src/adapters/` — Swappable platform layer (`IndexedDbStorageAdapter`, Web Audio chimes, Wake Lock).
 - `src/store/` — Zustand store (compatible with both React Web and React Native).
-- `src/pages/` & `src/components/` — Mobile-first Dark Athletic UI.
-
-## Local Development
-```bash
-npm install
-npm run dev
-```
-
-## Deploy Free to Your iPhone (GitHub Pages)
-1. Push `main` to GitHub.
-2. In your GitHub repository go to **Settings → Pages → Source** and select **GitHub Actions**.
-3. Open your live GitHub Pages URL in **Safari on iPhone**, tap **Share → Add to Home Screen**.
+- `src/pages/` & `src/components/` — Mobile-first OLED Pitch-Black + Electric Cobalt Blue UI.

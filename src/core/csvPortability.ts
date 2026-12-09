@@ -86,7 +86,7 @@ export function exportFullBackupJSON(state: RepForgePersistedState): string {
 export function parseFullBackupJSON(raw: string): RepForgePersistedState {
   const parsed = JSON.parse(raw) as Partial<RepForgePersistedState>;
   if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.splits) || !Array.isArray(parsed.workouts)) {
-    throw new Error('Invalid RepForge backup JSON format.');
+    throw new Error('Invalid Tempo backup JSON format.');
   }
   return parsed as RepForgePersistedState;
 }
@@ -154,11 +154,11 @@ function normalizeSetType(raw: string | undefined): SetType {
 export interface CsvImportResult {
   workouts: WorkoutSession[];
   newCustomExercises: Exercise[];
-  sourceFormat: 'hevy' | 'strong' | 'repforge' | 'generic';
+  sourceFormat: 'hevy' | 'strong' | 'tempo' | 'generic';
 }
 
 /**
- * Smart importer supporting Hevy CSV, Strong CSV, and RepForge CSV exports.
+ * Smart importer supporting Hevy CSV, Strong CSV, and Tempo CSV exports.
  * Automatically matches existing exercises by name or creates custom exercises for unmatched lifts.
  */
 export function importWorkoutsFromCSV(
@@ -177,12 +177,12 @@ export function importWorkoutsFromCSV(
 
   const isHevy = headers.includes('start_time') && headers.includes('exercise_title');
   const isStrong = headers.includes('workout name') && headers.includes('exercise name') && headers.includes('set order');
-  const isRepForge = headers.includes('workout name') && headers.includes('rir');
+  const isTempo = headers.includes('workout name') && headers.includes('rir');
 
   const sourceFormat: CsvImportResult['sourceFormat'] = isHevy
     ? 'hevy'
-    : isRepForge
-      ? 'repforge'
+    : isTempo
+      ? 'tempo'
       : isStrong
         ? 'strong'
         : 'generic';
@@ -198,7 +198,7 @@ export function importWorkoutsFromCSV(
   const notesIdx = findCol('exercise_notes', 'notes', 'workout notes');
 
   if (exIdx === -1 || repsIdx === -1) {
-    throw new Error('Could not recognize Exercise and Reps columns. Supported formats: Hevy, Strong, or RepForge CSV.');
+    throw new Error('Could not recognize Exercise and Reps columns. Supported formats: Hevy, Strong, or Tempo CSV.');
   }
 
   const detectedUnit: WeightUnit = headers.some((h) => h.includes('_kg'))
