@@ -11,6 +11,7 @@ interface LineChartSvgProps {
   unit?: string;
   accentColor?: string;
   height?: number;
+  deltaTone?: 'semantic' | 'neutral';
 }
 
 export function LineChartSvg({
@@ -18,6 +19,7 @@ export function LineChartSvg({
   unit = '',
   accentColor = '#3B82F6',
   height = 175,
+  deltaTone = 'semantic',
 }: LineChartSvgProps) {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
@@ -84,10 +86,16 @@ export function LineChartSvg({
 
         {data.length > 1 && (
           <span
-            className={`chip mono ${delta >= 0 ? 'chip-emerald' : 'chip-danger'}`}
+            className={`chip mono ${
+              deltaTone === 'neutral'
+                ? 'chip-cobalt'
+                : delta >= 0
+                  ? 'chip-emerald'
+                  : 'chip-danger'
+            }`}
             style={{ padding: '2px 8px', fontSize: 11 }}
           >
-            {delta >= 0 ? '+' : ''}
+            {delta > 0 ? '+' : ''}
             {delta} {unit}
           </span>
         )}

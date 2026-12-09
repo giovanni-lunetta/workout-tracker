@@ -4,6 +4,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
+  Link2,
   MapPin,
   Plus,
   Search,
@@ -127,7 +128,7 @@ export function LibrarySettingsPage() {
       const text = await file.text();
       const res = importFromCSV(text);
       setStatusMsg(
-        `Imported ${res.importedWorkouts} workouts (${res.sourceFormat.toUpperCase()} format)${res.newExercises > 0 ? ` + ${res.newExercises} custom exercises` : ''}.`
+        `Imported ${res.importedWorkouts} ${res.importedWorkouts === 1 ? 'workout' : 'workouts'} (${res.sourceFormat.toUpperCase()} format)${res.newExercises > 0 ? ` + ${res.newExercises} custom exercises` : ''}.`
       );
     } catch (err) {
       setStatusMsg(err instanceof Error ? err.message : 'Failed to import CSV.');
@@ -187,20 +188,22 @@ export function LibrarySettingsPage() {
             />
           </div>
 
-          <div className="h-scroll" style={{ marginBottom: 12 }}>
-            {(['all', 'chest', 'lats', 'upper_back', 'front_delts', 'side_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs'] as (MuscleGroup | 'all')[]).map(
-              (m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`chip ${muscleFilter === m ? 'chip-cobalt' : ''}`}
-                  style={{ padding: '6px 12px' }}
-                  onClick={() => setMuscleFilter(m)}
-                >
-                  {m === 'all' ? 'All' : MUSCLE_LABELS[m]}
-                </button>
-              )
-            )}
+          <div className="h-scroll-wrap" style={{ marginBottom: 12 }}>
+            <div className="h-scroll">
+              {(['all', 'chest', 'lats', 'upper_back', 'front_delts', 'side_delts', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs'] as (MuscleGroup | 'all')[]).map(
+                (m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`chip ${muscleFilter === m ? 'chip-cobalt' : ''}`}
+                    style={{ padding: '6px 12px', flexShrink: 0 }}
+                    onClick={() => setMuscleFilter(m)}
+                  >
+                    {m === 'all' ? 'All' : MUSCLE_LABELS[m]}
+                  </button>
+                )
+              )}
+            </div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -209,8 +212,8 @@ export function LibrarySettingsPage() {
               return (
                 <div key={ex.id} className="card-compact">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5, lineHeight: 1.3 }}>
                         {ex.name}
                         {ex.isCustom && (
                           <span className="chip chip-cobalt" style={{ marginLeft: 7, padding: '1px 7px', fontSize: 10 }}>
@@ -234,7 +237,12 @@ export function LibrarySettingsPage() {
                           width: 30,
                           height: 30,
                           minHeight: 30,
-                          color: ex.videoUrl ? 'var(--cobalt-bright)' : undefined,
+                          color: isEditingVideo
+                            ? 'var(--cobalt-bright)'
+                            : ex.videoUrl
+                              ? 'var(--text-secondary)'
+                              : 'var(--text-muted)',
+                          opacity: isEditingVideo || ex.videoUrl ? 1 : 0.65,
                         }}
                         onClick={() => {
                           if (isEditingVideo) {
@@ -244,10 +252,10 @@ export function LibrarySettingsPage() {
                             setVideoDraft(ex.videoUrl ?? '');
                           }
                         }}
-                        title={ex.videoUrl ? 'Edit form video link' : 'Add form video link'}
+                        title={ex.videoUrl ? 'Edit form video URL' : 'Attach form video URL'}
                         aria-label={`Set video link for ${ex.name}`}
                       >
-                        <Video size={13} />
+                        <Link2 size={13} />
                       </button>
                       <button
                         type="button"
@@ -273,8 +281,9 @@ export function LibrarySettingsPage() {
                       )}
                     </div>
                   </div>
+
                   {ex.cues && (
-                    <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                    <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
                       {ex.cues}
                     </p>
                   )}
@@ -286,10 +295,10 @@ export function LibrarySettingsPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="chip chip-cobalt"
-                        style={{ textDecoration: 'none', padding: '5px 10px' }}
+                        style={{ textDecoration: 'none', padding: '4px 10px' }}
                       >
-                        <Video size={13} />
-                        {ex.videoLabel ?? 'Form Video'}
+                        <Video size={12} />
+                        {ex.videoLabel ?? 'Watch Form Video'}
                         <ExternalLink size={11} />
                       </a>
                     </div>
@@ -337,7 +346,7 @@ export function LibrarySettingsPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, fontSize: 15 }}>
               <MapPin size={16} color="var(--cobalt-bright)" /> Gym Locations
             </div>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
               Machines and cable stacks vary between gyms. Tagging your gym keeps previous weights & progression accurate per location.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -372,14 +381,15 @@ export function LibrarySettingsPage() {
             <div style={{ display: 'flex', gap: 6 }}>
               <input
                 className="input"
-                style={{ minHeight: 36, fontSize: 13, flex: 1 }}
-                placeholder="Add gym (e.g., Equinox, Hotel, Home)..."
+                style={{ minHeight: 38, fontSize: 13, flex: 1 }}
+                placeholder="e.g., Home, Travel Gym"
                 value={newGymName}
                 onChange={(e) => setNewGymName(e.target.value)}
               />
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
+                style={{ minHeight: 38 }}
                 disabled={!newGymName.trim()}
                 onClick={() => {
                   addGym(newGymName);
@@ -395,12 +405,12 @@ export function LibrarySettingsPage() {
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ fontWeight: 800, fontSize: 15 }}>Training Preferences</div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>Weight Unit</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Barbell & progression increments adapt automatically</div>
               </div>
-              <div className="segmented" style={{ width: 116 }}>
+              <div className="segmented" style={{ width: 112, flexShrink: 0 }}>
                 <button
                   type="button"
                   className={`segmented-btn ${settings.unit === 'lbs' ? 'active' : ''}`}
@@ -420,12 +430,12 @@ export function LibrarySettingsPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>Effort Tracking</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>RIR (Reps in Reserve) powers smart overload</div>
               </div>
-              <div className="segmented" style={{ width: 152 }}>
+              <div className="segmented" style={{ width: 146, flexShrink: 0 }}>
                 {(['rir', 'rpe', 'off'] as const).map((m) => (
                   <button
                     key={m}
@@ -440,14 +450,14 @@ export function LibrarySettingsPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>Default Rest Timer</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Auto-starts when you check a set</div>
               </div>
               <select
                 className="input mono"
-                style={{ width: 96, minHeight: 36 }}
+                style={{ width: 92, minHeight: 36, flexShrink: 0 }}
                 value={settings.defaultRestSeconds}
                 onChange={(e) => updateSettings({ defaultRestSeconds: Number(e.target.value) })}
               >
@@ -457,67 +467,76 @@ export function LibrarySettingsPage() {
               </select>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>Weekly Workout Goal</div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Tracks weekly ring & streak</div>
               </div>
               <select
                 className="input mono"
-                style={{ width: 96, minHeight: 36 }}
+                style={{ width: 92, minHeight: 36, flexShrink: 0 }}
                 value={settings.weeklyGoalWorkouts}
                 onChange={(e) => updateSettings({ weeklyGoalWorkouts: Number(e.target.value) })}
               >
                 {[2, 3, 4, 5, 6, 7].map((d) => (
-                  <option key={d} value={d}>{d} / wk</option>
+                  <option key={d} value={d}>{d}/wk</option>
                 ))}
               </select>
             </div>
 
-            {[
-              {
-                key: 'autoStartRestTimer' as const,
-                title: 'Auto-Start Rest Timer',
-                desc: 'Launch countdown automatically when checking a set',
-              },
-              {
-                key: 'soundEnabled' as const,
-                title: 'Timer Chime & Click Sound',
-                desc: 'Web Audio chime when rest completes',
-              },
-              {
-                key: 'keepScreenAwake' as const,
-                title: 'Keep Screen Awake',
-                desc: 'Uses Wake Lock during active gym sessions',
-              },
-            ].map((item) => (
-              <label
-                key={item.key}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.desc}</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings[item.key]}
-                  onChange={(e) => updateSettings({ [item.key]: e.target.checked })}
-                  style={{ width: 20, height: 20, accentColor: 'var(--cobalt)' }}
-                />
-              </label>
-            ))}
+            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {[
+                {
+                  key: 'autoStartRestTimer' as const,
+                  title: 'Auto-Start Rest Timer',
+                  desc: 'Launch countdown automatically when checking a set',
+                },
+                {
+                  key: 'soundEnabled' as const,
+                  title: 'Timer Chime & Click Sound',
+                  desc: 'Web Audio chime when rest or hold completes',
+                },
+                {
+                  key: 'keepScreenAwake' as const,
+                  title: 'Keep Screen Awake',
+                  desc: 'Uses Wake Lock during active gym sessions',
+                },
+              ].map((item) => {
+                const checked = settings[item.key];
+                return (
+                  <div
+                    key={item.key}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.desc}</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={checked}
+                      className="toggle-switch"
+                      onClick={() => updateSettings({ [item.key]: !checked })}
+                      aria-label={item.title}
+                    >
+                      <span className="toggle-switch-knob" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           {/* Data Ownership, Backup & CSV Import */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontWeight: 800, fontSize: 15 }}>Data Portability & Backups</div>
-            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
               100% stored offline on your device via IndexedDB. Export anytime or import history from Hevy or Strong CSV.
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 4 }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportJSON}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleExportJSON}>
                 <Download size={14} /> Backup JSON
               </button>
               <button
@@ -532,10 +551,10 @@ export function LibrarySettingsPage() {
               </button>
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-secondary btn-sm"
                 onClick={() => csvInputRef.current?.click()}
               >
-                <Upload size={14} /> Import Hevy/Strong
+                <Upload size={14} /> Import CSV
               </button>
             </div>
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Minus, Plus, Timer, X } from 'lucide-react';
+import { Minus, Plus, Timer } from 'lucide-react';
 import { playRestCompleteChime } from '../adapters/sound';
 import { useStore } from '../store/useStore';
 
@@ -41,38 +41,46 @@ export function RestTimerDock() {
 
   return (
     <div className="rest-dock" role="timer" aria-live="polite">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+      {/* Row 1: Label & Exercise Name + Subtle Skip Button */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+          <Timer size={14} color="var(--cobalt-bright)" style={{ flexShrink: 0 }} />
           <div
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'var(--cobalt-dim)',
-              color: 'var(--cobalt-bright)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
+              fontSize: 12,
+              color: 'var(--text-secondary)',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
-            <Timer size={18} />
+            {restTimer.exerciseName ? `Rest · ${restTimer.exerciseName}` : 'Rest Timer'}
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Rest Timer{restTimer.exerciseName ? ` · ${restTimer.exerciseName}` : ''}
-            </div>
-            <div className="mono" style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.15 }}>
-              {formatCountdown(remainingSec)}
-            </div>
-          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          style={{ minHeight: 28, padding: '0 10px', fontSize: 11.5, color: 'var(--text-secondary)' }}
+          onClick={stopRestTimer}
+          aria-label="Skip rest timer"
+        >
+          Skip
+        </button>
+      </div>
+
+      {/* Row 2: Large Countdown + Quick Adjust Pills */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div className="mono" style={{ fontSize: 26, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>
+          {formatCountdown(remainingSec)}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           <button
             type="button"
             className="btn btn-secondary btn-sm mono"
-            style={{ padding: '0 9px' }}
+            style={{ minHeight: 32, padding: '0 10px' }}
             onClick={() => adjustRestTimer(-15)}
             aria-label="Subtract 15 seconds"
           >
@@ -82,21 +90,12 @@ export function RestTimerDock() {
           <button
             type="button"
             className="btn btn-secondary btn-sm mono"
-            style={{ padding: '0 9px' }}
+            style={{ minHeight: 32, padding: '0 10px' }}
             onClick={() => adjustRestTimer(15)}
             aria-label="Add 15 seconds"
           >
             <Plus size={13} />
             15s
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            style={{ padding: '0 10px' }}
-            onClick={stopRestTimer}
-            aria-label="Skip rest timer"
-          >
-            <X size={15} />
           </button>
         </div>
       </div>

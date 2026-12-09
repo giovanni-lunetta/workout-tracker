@@ -1,34 +1,36 @@
 :root {
+  color-scheme: dark;
+
   /* True OLED Pitch-Black Athletic Palette */
   --bg-base: #000000;
   --bg-surface: #07080a;
   --bg-card: #0c0d11;
   --bg-card-hover: #13151b;
-  --bg-input: #050507;
-  --bg-glass: rgba(0, 0, 0, 0.88);
+  --bg-input: #050608;
+  --bg-glass: rgba(0, 0, 0, 0.9);
 
   /* Electric Cobalt Blue Primary Accent */
   --cobalt: hsl(221, 96%, 56%);
-  --cobalt-bright: hsl(217, 100%, 64%);
+  --cobalt-bright: hsl(217, 100%, 66%);
   --cobalt-deep: hsl(224, 86%, 44%);
-  --cobalt-dim: hsla(221, 96%, 56%, 0.15);
-  --cobalt-dim-strong: hsla(221, 96%, 56%, 0.25);
+  --cobalt-dim: hsla(221, 96%, 56%, 0.16);
+  --cobalt-dim-strong: hsla(221, 96%, 56%, 0.26);
 
   /* Semantic Athletic Accents */
-  --emerald: hsl(156, 76%, 46%);
+  --emerald: hsl(156, 76%, 48%);
   --emerald-dim: hsla(156, 76%, 46%, 0.14);
   --emerald-row: hsla(156, 76%, 46%, 0.11);
-  --amber: hsl(38, 96%, 56%);
+  --amber: hsl(38, 96%, 58%);
   --amber-dim: hsla(38, 96%, 56%, 0.15);
-  --cyan: hsl(192, 92%, 52%);
+  --cyan: hsl(192, 92%, 56%);
   --cyan-dim: hsla(192, 92%, 52%, 0.14);
-  --danger: hsl(354, 84%, 60%);
+  --danger: hsl(354, 84%, 62%);
   --danger-dim: hsla(354, 84%, 60%, 0.14);
 
   /* Typography Hierarchy */
   --text-primary: #f7f9fc;
-  --text-secondary: #98a1b2;
-  --text-muted: #5d6575;
+  --text-secondary: #a0a9ba;
+  --text-muted: #727c8f;
 
   /* Crisp Hairline Borders & Elevation */
   --border-subtle: rgba(255, 255, 255, 0.08);

@@ -15,15 +15,15 @@ interface PlateCalculatorModalProps {
 const BAR_PRESETS_LBS = [
   { label: 'Barbell', weight: 45 },
   { label: 'Light Bar', weight: 35 },
-  { label: 'Smith 20', weight: 20 },
-  { label: 'Smith 15', weight: 15 },
+  { label: 'Smith Bar', weight: 20 },
+  { label: 'Light Smith', weight: 15 },
   { label: 'Plates Only', weight: 0 },
 ];
 
 const BAR_PRESETS_KG = [
   { label: 'Barbell', weight: 20 },
   { label: 'Light Bar', weight: 15 },
-  { label: 'Smith 10', weight: 10 },
+  { label: 'Smith Bar', weight: 10 },
   { label: 'Plates Only', weight: 0 },
 ];
 
@@ -38,7 +38,6 @@ export function PlateCalculatorModal({
   const [targetWeight, setTargetWeight] = useState<number>(initialWeight || (unit === 'lbs' ? 135 : 60));
   const [barWeight, setBarWeight] = useState<number>(defaultBarWeight);
   const [disabledPlates, setDisabledPlates] = useState<number[]>([]);
-  // Builder mode: plates added PER SIDE
   const [builtPerSide, setBuiltPerSide] = useState<number[]>(() => {
     const initial = calculatePlates(initialWeight || (unit === 'lbs' ? 135 : 60), defaultBarWeight, unit);
     return initial.perSide.flatMap(({ plate, count }) => Array.from({ length: count }, () => plate.weight));
@@ -50,7 +49,6 @@ export function PlateCalculatorModal({
 
   const targetResult = calculatePlates(targetWeight, barWeight, unit, disabledPlates);
 
-  // Builder mode totals
   const builderPlatesTotal = builtPerSide.reduce((s, w) => s + w * 2, 0);
   const builderAchieved = Math.round((barWeight + builderPlatesTotal) * 100) / 100;
 
@@ -77,6 +75,14 @@ export function PlateCalculatorModal({
     setDisabledPlates((prev) => (prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w]));
   };
 
+  const removeOneBuiltPlate = (weight: number) => {
+    setBuiltPerSide((prev) => {
+      const idx = prev.indexOf(weight);
+      if (idx < 0) return prev;
+      return prev.filter((_, j) => j !== idx);
+    });
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
@@ -92,7 +98,7 @@ export function PlateCalculatorModal({
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className={`modal-body ${onApplyWeight ? 'has-footer' : ''}`}>
           {/* Mode Switcher */}
           <div className="segmented" style={{ marginBottom: 14 }}>
             <button
@@ -106,7 +112,6 @@ export function PlateCalculatorModal({
               type="button"
               className={`segmented-btn ${mode === 'builder' ? 'active' : ''}`}
               onClick={() => {
-                // Sync builder plates from current target when switching
                 const calc = calculatePlates(targetWeight, barWeight, unit, disabledPlates);
                 setBuiltPerSide(calc.perSide.flatMap(({ plate, count }) => Array.from({ length: count }, () => plate.weight)));
                 setMode('builder');
@@ -164,32 +169,34 @@ export function PlateCalculatorModal({
             </div>
           ) : (
             <div style={{ textAlign: 'center', marginBottom: 14 }}>
-              <div className="mono" style={{ fontSize: 30, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1 }}>
+              <div className="mono" style={{ fontSize: 32, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.08 }}>
                 {builderAchieved} <span style={{ fontSize: 15, color: 'var(--text-secondary)' }}>{unit}</span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                {barWeight > 0 ? `${barWeight} ${unit} bar/smith + ${builderPlatesTotal} ${unit} plates` : `${builderPlatesTotal} ${unit} total plates (both sides)`}
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
+                {barWeight > 0
+                  ? `${barWeight} ${unit} bar + ${builderPlatesTotal} ${unit} plates`
+                  : `${builderPlatesTotal} ${unit} total plates (both sides)`}
               </div>
             </div>
           )}
 
-          {/* Centered Non-Clipping Barbell Sleeve Preview */}
+          {/* Centered Barbell Sleeve Preview */}
           <div
             className="card"
             style={{
-              padding: '16px 12px',
+              padding: '14px 12px',
               marginBottom: 14,
               background: 'var(--bg-input)',
             }}
           >
-            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center', marginBottom: 8 }}>
-              One Side View ({barWeight > 0 ? `${barWeight} ${unit} Bar` : 'Plates Only'})
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.07em', textAlign: 'center', marginBottom: 6 }}>
+              Per Side ({barWeight > 0 ? `${barWeight} ${unit} Bar` : 'Plates Only'})
             </div>
 
             <div
               style={{
                 width: '100%',
-                height: 106,
+                height: 98,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -197,23 +204,21 @@ export function PlateCalculatorModal({
                 overflow: 'hidden',
               }}
             >
-              {/* Barbell shaft & sleeve */}
               <div
                 style={{
                   position: 'absolute',
-                  left: 8,
-                  right: 8,
-                  height: 10,
+                  left: 10,
+                  right: 10,
+                  height: 9,
                   borderRadius: 5,
                   background: 'linear-gradient(180deg, #94a3b8 0%, #334155 100%)',
                 }}
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 3, zIndex: 2, maxWidth: '94%', overflowX: 'auto', padding: '0 6px' }}>
-                {/* Collar */}
                 <div
                   style={{
-                    width: 10,
-                    height: 26,
+                    width: 9,
+                    height: 24,
                     borderRadius: 3,
                     background: '#cbd5e1',
                     flexShrink: 0,
@@ -225,7 +230,7 @@ export function PlateCalculatorModal({
                     className="mono"
                     style={{
                       fontSize: 12,
-                      color: 'var(--text-muted)',
+                      color: 'var(--text-secondary)',
                       background: 'var(--bg-card)',
                       padding: '5px 10px',
                       borderRadius: 8,
@@ -236,20 +241,15 @@ export function PlateCalculatorModal({
                   </span>
                 ) : (
                   visualPlates.map((p, i) => (
-                    <div
+                    <button
                       key={`${p.weight}-${i}`}
-                      onClick={() => {
-                        if (mode === 'builder') {
-                          const idx = builtPerSide.indexOf(p.weight);
-                          if (idx >= 0) {
-                            setBuiltPerSide((prev) => prev.filter((_, j) => j !== idx));
-                          }
-                        }
-                      }}
-                      title={mode === 'builder' ? 'Tap to remove plate' : undefined}
+                      type="button"
+                      disabled={mode !== 'builder'}
+                      onClick={() => mode === 'builder' && removeOneBuiltPlate(p.weight)}
+                      title={mode === 'builder' ? `Tap to remove ${p.weight} ${unit}` : undefined}
                       style={{
-                        width: Math.max(11, Math.min(20, p.widthPx)),
-                        height: `${Math.round(p.heightPct * 0.92)}px`,
+                        width: Math.max(12, Math.min(20, p.widthPx)),
+                        height: `${Math.round(p.heightPct * 0.88)}px`,
                         borderRadius: 4,
                         background: p.color,
                         flexShrink: 0,
@@ -265,25 +265,46 @@ export function PlateCalculatorModal({
                       }}
                     >
                       {p.label}
-                    </div>
+                    </button>
                   ))
                 )}
               </div>
             </div>
 
-            {/* Per-side pill breakdown */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 10 }}>
+            {/* Per-side pill breakdown (interactive remove in Builder mode) */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 8 }}>
               {activeSummary.length === 0 ? (
                 <span className="chip">{barWeight > 0 ? `Bar Only (${barWeight} ${unit})` : `0 ${unit}`}</span>
               ) : (
-                activeSummary.map(({ plate, count }) => (
-                  <span key={plate.weight} className="chip mono" style={{ borderColor: plate.color, color: 'var(--text-primary)' }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: plate.color, display: 'inline-block' }} />
-                    {count}× {plate.weight} / side
-                  </span>
-                ))
+                activeSummary.map(({ plate, count }) =>
+                  mode === 'builder' ? (
+                    <button
+                      key={plate.weight}
+                      type="button"
+                      className="chip mono"
+                      style={{ borderColor: plate.color, color: 'var(--text-primary)', paddingRight: 7 }}
+                      onClick={() => removeOneBuiltPlate(plate.weight)}
+                      title={`Remove one ${plate.weight} ${unit} per side`}
+                    >
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: plate.color, display: 'inline-block' }} />
+                      {count}× {plate.weight}
+                      <X size={11} style={{ opacity: 0.7 }} />
+                    </button>
+                  ) : (
+                    <span key={plate.weight} className="chip mono" style={{ borderColor: plate.color, color: 'var(--text-primary)' }}>
+                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: plate.color, display: 'inline-block' }} />
+                      {count}× {plate.weight} / side
+                    </span>
+                  )
+                )
               )}
             </div>
+
+            {mode === 'builder' && activeSummary.length > 0 && (
+              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6, textAlign: 'center' }}>
+                Tap a plate chip above to remove 1 per side
+              </div>
+            )}
 
             {mode === 'target' && targetResult.remainder > 0 && (
               <div style={{ fontSize: 11.5, color: 'var(--amber)', marginTop: 8, textAlign: 'center' }}>
@@ -324,29 +345,42 @@ export function PlateCalculatorModal({
             </div>
           )}
 
-          {/* Bar / Machine Presets */}
+          {/* Bar / Machine Presets — Clean balanced grid */}
           <div style={{ marginBottom: 14 }}>
             <span className="field-label">Bar / Machine Starting Weight</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {barPresets.map((bp) => (
-                <button
-                  key={bp.label}
-                  type="button"
-                  className={`chip mono ${barWeight === bp.weight ? 'chip-cobalt' : ''}`}
-                  style={{ padding: '6px 10px' }}
-                  onClick={() => setBarWeight(bp.weight)}
-                >
-                  {bp.label} ({bp.weight})
-                </button>
-              ))}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+              {barPresets.map((bp) => {
+                const active = barWeight === bp.weight;
+                return (
+                  <button
+                    key={bp.label}
+                    type="button"
+                    className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{
+                      minHeight: 36,
+                      padding: '0 8px',
+                      fontSize: 11.5,
+                      flexDirection: 'column',
+                      gap: 0,
+                      boxShadow: 'none',
+                    }}
+                    onClick={() => setBarWeight(bp.weight)}
+                  >
+                    <span>{bp.label}</span>
+                    <span className="mono" style={{ fontSize: 10, opacity: active ? 0.9 : 0.65 }}>
+                      {bp.weight} {unit}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Available Plates Filter (Target mode) */}
           {mode === 'target' && (
-            <div style={{ marginBottom: 16 }}>
-              <span className="field-label">Available Gym Plates (tap to disable missing plates)</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <div>
+              <span className="field-label">Available Gym Plates (tap to toggle)</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
                 {catalog.map((p) => {
                   const enabled = !disabledPlates.includes(p.weight);
                   return (
@@ -355,9 +389,11 @@ export function PlateCalculatorModal({
                       type="button"
                       className={`chip mono ${enabled ? 'chip-cobalt' : ''}`}
                       style={{
-                        opacity: enabled ? 1 : 0.38,
+                        justifyContent: 'center',
+                        opacity: enabled ? 1 : 0.36,
                         textDecoration: enabled ? 'none' : 'line-through',
-                        padding: '5px 10px',
+                        padding: '6px 4px',
+                        fontSize: 11.5,
                       }}
                       onClick={() => toggleDisabledPlate(p.weight)}
                     >
@@ -368,8 +404,10 @@ export function PlateCalculatorModal({
               </div>
             </div>
           )}
+        </div>
 
-          {onApplyWeight && (
+        {onApplyWeight && (
+          <div className="modal-footer">
             <button
               type="button"
               className="btn btn-primary btn-block"
@@ -380,8 +418,8 @@ export function PlateCalculatorModal({
             >
               Apply {activeWeight} {unit} to Working Sets
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

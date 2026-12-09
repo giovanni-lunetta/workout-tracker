@@ -13,6 +13,20 @@ import { useStore } from '../store/useStore';
 
 type ProgressView = 'muscles' | 'lifts' | 'prs' | 'body';
 
+function formatBodyDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatChartDate(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate.slice(5);
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 export function ProgressPage() {
   const workouts = useStore((s) => s.workouts);
   const bodyMetrics = useStore((s) => s.bodyMetrics);
@@ -77,7 +91,7 @@ export function ProgressPage() {
       .filter((b) => b.bodyweight)
       .sort((a, b) => a.timestamp - b.timestamp)
       .map((b) => ({
-        label: b.date.slice(5),
+        label: formatChartDate(b.date),
         value: b.bodyweight!,
       }));
   }, [bodyMetrics]);
@@ -161,8 +175,10 @@ export function ProgressPage() {
           </div>
 
           <div className="section-label">
-            <span>Weekly Effective Sets (Last 7 Days)</span>
-            <span>Primary 1.0 · Sec 0.5</span>
+            <span>Weekly Effective Sets</span>
+            <span className="mono" style={{ textTransform: 'none', letterSpacing: 0, color: 'var(--text-secondary)' }}>
+              7d · 1.0× / 0.5×
+            </span>
           </div>
 
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
@@ -290,17 +306,18 @@ export function ProgressPage() {
                 <div
                   key={pr.exerciseId}
                   className="card-compact"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
                 >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Trophy size={14} color="var(--amber)" style={{ flexShrink: 0 }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
+                      <Trophy size={14} color="var(--amber)" style={{ flexShrink: 0, marginTop: 2 }} />
+                      <span className="clamp-2" style={{ lineHeight: 1.3 }}>
                         {pr.exerciseName}
                       </span>
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                      Best: <span className="mono">{pr.maxWeight} {settings.unit} × {pr.maxWeightReps}</span> · {pr.totalSessions} sessions
+                      Best: <span className="mono">{pr.maxWeight} {settings.unit} × {pr.maxWeightReps}</span> ·{' '}
+                      {pr.totalSessions} {pr.totalSessions === 1 ? 'session' : 'sessions'}
                     </div>
                   </div>
 
@@ -308,7 +325,9 @@ export function ProgressPage() {
                     <div className="mono" style={{ fontWeight: 700, fontSize: 16, color: 'var(--cobalt-bright)' }}>
                       {Math.round(pr.best1RM)} {settings.unit}
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>EST 1RM</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+                      EST 1RM
+                    </div>
                   </div>
                 </div>
               ))}
@@ -325,12 +344,18 @@ export function ProgressPage() {
               <Scale size={16} color="var(--cobalt-bright)" />
               <span style={{ fontWeight: 700, fontSize: 15 }}>Bodyweight Trend</span>
             </div>
-            <LineChartSvg data={weightChartData} unit={settings.unit} accentColor="#3B82F6" height={150} />
+            <LineChartSvg
+              data={weightChartData}
+              unit={settings.unit}
+              accentColor="#3B82F6"
+              height={150}
+              deltaTone="neutral"
+            />
           </div>
 
           <div className="card" style={{ marginBottom: 14 }}>
             <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 12 }}>Log Weigh-In / Measurements</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
               <div>
                 <label className="field-label">Date</label>
                 <input type="date" className="input mono" value={bmDate} onChange={(e) => setBmDate(e.target.value)} />
@@ -380,17 +405,37 @@ export function ProgressPage() {
                 <div
                   key={b.id}
                   className="card-compact"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
                 >
-                  <div>
-                    <div className="mono" style={{ fontWeight: 700, fontSize: 13.5 }}>{b.date}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      {b.bodyweight ? `${b.bodyweight} ${settings.unit}` : ''}
-                      {b.waistIn ? ` · Waist ${b.waistIn}"` : ''}
-                      {b.bodyFatPct ? ` · ${b.bodyFatPct}% BF` : ''}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-primary)' }}>
+                      {formatBodyDate(b.date)}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
+                      {b.bodyweight !== null && b.bodyweight !== undefined && (
+                        <span className="chip chip-cobalt mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                          {b.bodyweight} {settings.unit}
+                        </span>
+                      )}
+                      {b.waistIn !== null && b.waistIn !== undefined && (
+                        <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                          Waist {b.waistIn}&quot;
+                        </span>
+                      )}
+                      {b.bodyFatPct !== null && b.bodyFatPct !== undefined && (
+                        <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                          {b.bodyFatPct}% BF
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <button type="button" className="btn-icon" onClick={() => deleteBodyMetric(b.id)} aria-label="Delete body entry">
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    style={{ width: 32, height: 32, minHeight: 32, flexShrink: 0 }}
+                    onClick={() => deleteBodyMetric(b.id)}
+                    aria-label="Delete body entry"
+                  >
                     <Trash2 size={14} color="var(--danger)" />
                   </button>
                 </div>

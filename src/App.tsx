@@ -40,11 +40,12 @@ export function App() {
   }
 
   const hasMiniBar = Boolean(activeWorkout && !showActiveWorkoutScreen);
+  const hasFullscreenOverlay = Boolean((showActiveWorkoutScreen && activeWorkout) || lastFinishedWorkout);
 
   return (
     <div className="app-viewport">
       <div className="app-shell">
-        <main className={`page-scroll ${hasMiniBar ? 'has-active-bar' : ''}`}>
+        <main className={`page-scroll ${hasMiniBar ? 'has-active-bar' : ''} ${hasFullscreenOverlay ? 'scroll-locked' : ''}`}>
           {activeTab === 'today' && <TodayPage />}
           {activeTab === 'splits' && <SplitsPage />}
           {activeTab === 'history' && <HistoryPage />}

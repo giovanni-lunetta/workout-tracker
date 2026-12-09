@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -11,8 +11,11 @@ import {
   Link2,
   MapPin,
   MoreHorizontal,
+  Pencil,
+  Play,
   Plus,
   RefreshCw,
+  Square,
   StickyNote,
   Timer,
   Trash2,
@@ -20,6 +23,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { playRestCompleteChime } from '../adapters/sound';
 import { setScreenWakeLock } from '../adapters/wakeLock';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
@@ -82,7 +86,7 @@ export function ActiveWorkoutPage() {
   const [plateCalcTarget, setPlateCalcTarget] = useState<{ weight: number; wexId?: string } | null>(null);
   const [warmupTarget, setWarmupTarget] = useState<{ wexId: string; name: string; weight: number } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [openNoteIds, setOpenNoteIds] = useState<Record<string, boolean>>({});
+  const [editingNoteIds, setEditingNoteIds] = useState<Record<string, boolean>>({});
   const [setTypePicker, setSetTypePicker] = useState<{ wexId: string; setId: string } | null>(null);
   const [showGymDrawer, setShowGymDrawer] = useState(false);
   const [newGymDraft, setNewGymDraft] = useState('');
@@ -91,15 +95,52 @@ export function ActiveWorkoutPage() {
   const [updateTemplate, setUpdateTemplate] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
+  // Inline isometric hold countdown timer for timed exercises (McGill Big 3, Copenhagen Plank, etc.)
+  const [holdTimer, setHoldTimer] = useState<{ wexId: string; endsAt: number; totalSec: number } | null>(null);
+  const holdChimedRef = useRef<number>(0);
+
   const exMap = useMemo(
     () => new Map(getAllExercises().map((e) => [e.id, e])),
     [getAllExercises, customExercises, exerciseVideoUrls]
   );
 
+  // Compute readable superset pair codes (1A/1B, 2A/2B...)
+  const supersetMeta = useMemo(() => {
+    const exercises = activeWorkout?.exercises ?? [];
+    const groupNumbers = new Map<string, number>();
+    const groupCounts = new Map<string, number>();
+    let nextNum = 1;
+    return exercises.map((wex, idx) => {
+      const prev = exercises[idx - 1];
+      const next = exercises[idx + 1];
+      const isLinkedNext = !!wex.supersetGroupId && next?.supersetGroupId === wex.supersetGroupId;
+      const isLinkedPrev = !!wex.supersetGroupId && prev?.supersetGroupId === wex.supersetGroupId;
+      if (!wex.supersetGroupId || (!isLinkedNext && !isLinkedPrev)) {
+        return { code: null as string | null, isLinkedNext: false, isLinkedPrev: false };
+      }
+      if (!groupNumbers.has(wex.supersetGroupId)) {
+        groupNumbers.set(wex.supersetGroupId, nextNum++);
+      }
+      const num = groupNumbers.get(wex.supersetGroupId)!;
+      const count = groupCounts.get(wex.supersetGroupId) ?? 0;
+      groupCounts.set(wex.supersetGroupId, count + 1);
+      return { code: `${num}${String.fromCharCode(65 + count)}`, isLinkedNext, isLinkedPrev };
+    });
+  }, [activeWorkout?.exercises]);
+
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!holdTimer) return;
+    if (now >= holdTimer.endsAt && holdChimedRef.current !== holdTimer.endsAt) {
+      holdChimedRef.current = holdTimer.endsAt;
+      playRestCompleteChime(settings.soundEnabled);
+      setHoldTimer(null);
+    }
+  }, [holdTimer, now, settings.soundEnabled]);
 
   useEffect(() => {
     if (settings.keepScreenAwake) {
@@ -115,6 +156,7 @@ export function ActiveWorkoutPage() {
   const elapsedSec = Math.max(0, Math.floor((now - activeWorkout.startedAt) / 1000));
   const showIntensitySetting = settings.intensityMetric !== 'off';
   const barWeight = settings.unit === 'lbs' ? settings.barbellWeightLbs : settings.barbellWeightKg;
+  const setsLabel = activeWorkout.completedSets === 1 ? 'set' : 'sets';
 
   const handleApplySuggestion = (wex: WorkoutExercise, weight: number | null, reps: number | null) => {
     wex.sets.forEach((s) => {
@@ -153,11 +195,11 @@ export function ActiveWorkoutPage() {
         </button>
 
         <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
-          <div className="mono" style={{ fontSize: 15, fontWeight: 700, color: 'var(--cobalt-bright)' }}>
+          <div className="mono" style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--cobalt-bright)' }}>
             {formatElapsed(elapsedSec)}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-            {activeWorkout.completedSets} sets · {activeWorkout.totalVolume.toLocaleString()} {activeWorkout.unit}
+            {activeWorkout.completedSets} {setsLabel} · {activeWorkout.totalVolume.toLocaleString()} {activeWorkout.unit}
           </div>
         </div>
 
@@ -194,7 +236,7 @@ export function ActiveWorkoutPage() {
 
       {/* Scrollable Exercise Cards */}
       <div className="workout-body">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
           <input
             className="input"
             value={activeWorkout.name}
@@ -249,7 +291,7 @@ export function ActiveWorkoutPage() {
               <input
                 className="input"
                 style={{ minHeight: 34, fontSize: 12.5, flex: 1 }}
-                placeholder="New gym name (e.g., Travel Gym)..."
+                placeholder="e.g., Home, Travel Gym"
                 value={newGymDraft}
                 onChange={(e) => setNewGymDraft(e.target.value)}
               />
@@ -299,16 +341,22 @@ export function ActiveWorkoutPage() {
               wex.targetRir ?? 2,
               activeWorkout.gymId
             );
-            const prevEx = activeWorkout.exercises[exIndex - 1];
-            const nextEx = activeWorkout.exercises[exIndex + 1];
-            const isLinkedNext = !!wex.supersetGroupId && nextEx?.supersetGroupId === wex.supersetGroupId;
-            const isLinkedPrev = !!wex.supersetGroupId && prevEx?.supersetGroupId === wex.supersetGroupId;
-            const isInSuperset = isLinkedNext || isLinkedPrev;
-            const noteVisible = openNoteIds[wex.id] || Boolean(wex.notes);
+            const ss = supersetMeta[exIndex];
+            const isInSuperset = Boolean(ss.code);
+            const isEditingNote = Boolean(editingNoteIds[wex.id]);
 
             // Timed exercises never show RIR or Weight columns
             const showIntensity = showIntensitySetting && !isDuration;
             const gridClass = isDuration ? 'duration-only' : showIntensity ? '' : 'no-rir';
+            const canApplyOverload =
+              overload.suggestedWeight !== null ||
+              (isDuration && overload.suggestedReps !== null && overload.status !== 'baseline');
+
+            const isHoldActive = holdTimer?.wexId === wex.id;
+            const holdRemainingSec = isHoldActive
+              ? Math.max(0, Math.ceil((holdTimer.endsAt - now) / 1000))
+              : 0;
+            const defaultHoldSec = wex.sets.find((s) => !s.completed)?.reps ?? wex.targetRepMin ?? 10;
 
             let workingNum = 0;
 
@@ -316,28 +364,47 @@ export function ActiveWorkoutPage() {
               <div
                 key={wex.id}
                 className={`card exercise-card ${isInSuperset ? 'in-superset' : ''}`}
-                style={{ padding: '14px 12px' }}
+                style={{
+                  padding: '14px 12px',
+                  marginBottom: ss.isLinkedNext ? 6 : 14,
+                }}
               >
                 {/* Exercise Header */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--cobalt-bright)', letterSpacing: '-0.015em' }}>
-                        {ex?.name ?? wex.exerciseId}
-                      </h3>
-                      {isInSuperset && (
-                        <span className="chip" style={{ background: 'var(--cyan-dim)', color: 'var(--cyan)', borderColor: 'transparent', padding: '1px 7px', fontSize: 10 }}>
-                          {isLinkedNext ? 'Superset A · No rest after' : `Superset B · Rest ${wex.restSeconds}s`}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7 }}>
+                      {ss.code && (
+                        <span
+                          className="mono"
+                          style={{
+                            background: 'var(--cyan-dim)',
+                            color: 'var(--cyan)',
+                            padding: '2px 7px',
+                            borderRadius: 6,
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                            flexShrink: 0,
+                            marginTop: 1,
+                          }}
+                        >
+                          {ss.code}
                         </span>
                       )}
+                      <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: 'var(--cobalt-bright)', letterSpacing: '-0.015em', lineHeight: 1.28 }}>
+                        {ex?.name ?? wex.exerciseId}
+                      </h3>
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+
+                    {/* Single clean metadata line — zero duplicate rest info */}
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
                       {ex ? `${MUSCLE_LABELS[ex.primaryMuscle]} · ${EQUIPMENT_LABELS[ex.equipment]}` : 'Custom'}
-                      {!isLinkedNext && (
-                        <>
-                          {' · Rest '}
-                          <span className="mono">{wex.restSeconds}s</span>
-                        </>
+                      {' · '}
+                      {ss.isLinkedNext ? (
+                        <span style={{ color: 'var(--cyan)' }}>No rest → next lift</span>
+                      ) : (
+                        <span>
+                          Rest <span className="mono">{wex.restSeconds}s</span>
+                        </span>
                       )}
                     </div>
                   </div>
@@ -350,39 +417,44 @@ export function ActiveWorkoutPage() {
                         rel="noopener noreferrer"
                         className="btn-icon"
                         style={{
-                          width: 32,
-                          height: 32,
-                          minHeight: 32,
+                          width: 30,
+                          height: 30,
+                          minHeight: 30,
                           background: 'var(--cobalt-dim)',
-                          borderColor: 'hsla(221, 96%, 56%, 0.35)',
+                          borderColor: 'hsla(221, 96%, 56%, 0.3)',
                           color: 'var(--cobalt-bright)',
                         }}
                         aria-label={`Watch form video for ${ex.name}`}
                         title={ex.videoLabel ?? 'Form Video'}
                       >
-                        <Video size={14} />
+                        <Video size={13} />
                       </a>
                     )}
                     <button
                       type="button"
                       className="btn-icon"
-                      style={{ width: 32, height: 32, minHeight: 32 }}
+                      style={{
+                        width: 30,
+                        height: 30,
+                        minHeight: 30,
+                        color: isEditingNote ? 'var(--cobalt-bright)' : undefined,
+                      }}
                       onClick={() =>
-                        setOpenNoteIds((prev) => ({ ...prev, [wex.id]: !prev[wex.id] }))
+                        setEditingNoteIds((prev) => ({ ...prev, [wex.id]: !prev[wex.id] }))
                       }
-                      aria-label="Toggle exercise note"
-                      title="Pinned exercise note"
+                      aria-label="Edit exercise note"
+                      title="Edit pinned exercise note"
                     >
-                      <StickyNote size={14} color={wex.notes ? 'var(--amber)' : undefined} />
+                      <StickyNote size={13} />
                     </button>
                     <button
                       type="button"
                       className="btn-icon"
-                      style={{ width: 32, height: 32, minHeight: 32 }}
+                      style={{ width: 30, height: 30, minHeight: 30 }}
                       onClick={() => setOpenMenuId(openMenuId === wex.id ? null : wex.id)}
                       aria-label="Exercise options"
                     >
-                      <MoreHorizontal size={16} />
+                      <MoreHorizontal size={15} />
                     </button>
                   </div>
                 </div>
@@ -449,7 +521,7 @@ export function ActiveWorkoutPage() {
                             setOpenMenuId(null);
                           }}
                         >
-                          <Link2 size={13} /> {isLinkedNext ? 'Unlink Superset' : 'Superset w/ Next'}
+                          <Link2 size={13} /> {ss.isLinkedNext ? 'Unlink Superset' : 'Superset w/ Next'}
                         </button>
                       )}
                       {exIndex > 0 && (
@@ -457,6 +529,7 @@ export function ActiveWorkoutPage() {
                           type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => moveExerciseInActive(wex.id, 'up')}
+                          aria-label="Move exercise up"
                         >
                           <ArrowUp size={13} />
                         </button>
@@ -466,6 +539,7 @@ export function ActiveWorkoutPage() {
                           type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => moveExerciseInActive(wex.id, 'down')}
+                          aria-label="Move exercise down"
                         >
                           <ArrowDown size={13} />
                         </button>
@@ -526,21 +600,13 @@ export function ActiveWorkoutPage() {
                     <TrendingUp size={14} style={{ flexShrink: 0 }} />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 12 }}>{overload.headline}</div>
-                      <div style={{ fontSize: 11, opacity: 0.85, lineHeight: 1.3 }}>{overload.detail}</div>
+                      <div style={{ fontSize: 11, opacity: 0.88, lineHeight: 1.35 }}>{overload.detail}</div>
                     </div>
                   </div>
-                  {(overload.suggestedWeight !== null || isDuration) && overload.suggestedReps !== null && (
+                  {canApplyOverload && (
                     <button
                       type="button"
-                      className="btn btn-sm"
-                      style={{
-                        minHeight: 28,
-                        padding: '0 9px',
-                        fontSize: 11,
-                        background: 'rgba(255,255,255,0.12)',
-                        color: 'inherit',
-                        flexShrink: 0,
-                      }}
+                      className="overload-apply-btn"
                       onClick={() =>
                         handleApplySuggestion(wex, overload.suggestedWeight, overload.suggestedReps)
                       }
@@ -550,16 +616,39 @@ export function ActiveWorkoutPage() {
                   )}
                 </div>
 
-                {/* Pinned Exercise Note */}
-                {noteVisible && (
-                  <input
-                    className="input"
-                    style={{ minHeight: 34, fontSize: 12.5, marginBottom: 10 }}
-                    placeholder="Pinned note (seat height, Smith bar weight, cue)..."
-                    value={wex.notes ?? ''}
-                    onChange={(e) => updateExerciseNote(wex.id, wex.exerciseId, e.target.value)}
-                  />
-                )}
+                {/* Multi-Line Wrapped Form Cue / Pinned Exercise Note */}
+                {isEditingNote ? (
+                  <div style={{ marginBottom: 10 }}>
+                    <textarea
+                      className="textarea"
+                      style={{ minHeight: 62, fontSize: 12.5, lineHeight: 1.45 }}
+                      placeholder="Pinned cue, seat height, or machine setup note..."
+                      value={wex.notes ?? ''}
+                      onChange={(e) => updateExerciseNote(wex.id, wex.exerciseId, e.target.value)}
+                      autoFocus
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 5 }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ minHeight: 28, fontSize: 11.5 }}
+                        onClick={() => setEditingNoteIds((prev) => ({ ...prev, [wex.id]: false }))}
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                ) : wex.notes ? (
+                  <button
+                    type="button"
+                    className="exercise-cue-box"
+                    onClick={() => setEditingNoteIds((prev) => ({ ...prev, [wex.id]: true }))}
+                    title="Tap to edit note"
+                  >
+                    <span style={{ flex: 1 }}>{wex.notes}</span>
+                    <Pencil size={12} style={{ color: 'var(--text-muted)', flexShrink: 0, marginTop: 2 }} />
+                  </button>
+                ) : null}
 
                 {/* Set Grid Header */}
                 <div className={`set-grid-header ${gridClass}`}>
@@ -593,7 +682,6 @@ export function ActiveWorkoutPage() {
                   const isTypeOpen =
                     setTypePicker?.wexId === wex.id && setTypePicker?.setId === set.id;
 
-                  // Hide RIR input for Warm-up, Drop, and Failure sets (clean dash instead)
                   const showRowIntensityInput =
                     showIntensity && set.type !== 'warmup' && set.type !== 'drop' && set.type !== 'failure';
 
@@ -679,7 +767,7 @@ export function ActiveWorkoutPage() {
                               }}
                             />
                           ) : (
-                            <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                            <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
                               —
                             </span>
                           ))}
@@ -694,74 +782,87 @@ export function ActiveWorkoutPage() {
                         </button>
                       </div>
 
-                      {/* Inline Set Type Selector & Drop Set Helper Popover */}
+                      {/* Two-Row Clean Set Type & Action Popover */}
                       {isTypeOpen && (
                         <div
                           style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: 5,
-                            padding: '7px 7px 8px',
+                            padding: '8px',
                             marginBottom: 6,
                             background: 'var(--bg-input)',
+                            border: '1px solid var(--border-subtle)',
                             borderRadius: 10,
-                            alignItems: 'center',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
                           }}
                         >
-                          {(['normal', 'warmup', 'drop', 'failure', 'myo'] as SetType[]).map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              className={`chip ${set.type === st ? 'chip-cobalt' : ''}`}
-                              style={{ padding: '4px 9px', fontSize: 11 }}
-                              onClick={() => {
-                                updateSet(wex.id, set.id, {
-                                  type: st,
-                                  rir: st === 'warmup' || st === 'drop' || st === 'failure' ? null : set.rir,
-                                });
-                                setSetTypePicker(null);
-                              }}
-                            >
-                              {SET_TYPE_META[st].badge ? `${SET_TYPE_META[st].badge} · ` : ''}
-                              {SET_TYPE_META[st].label}
-                            </button>
-                          ))}
-                          {!isDuration && (
-                            <button
-                              type="button"
-                              className="chip"
-                              style={{
-                                background: 'var(--cyan-dim)',
-                                color: 'var(--cyan)',
-                                borderColor: 'transparent',
-                                padding: '4px 9px',
-                                fontSize: 11,
-                              }}
-                              onClick={() => {
-                                addDropSetAfter(wex.id, set.id);
-                                setSetTypePicker(null);
-                              }}
-                            >
-                              <Layers size={11} /> + Drop Below
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="chip chip-danger"
-                            style={{ marginLeft: 'auto', padding: '4px 9px', fontSize: 11 }}
-                            onClick={() => {
-                              deleteSet(wex.id, set.id);
-                              setSetTypePicker(null);
+                          {/* Row 1: Set Type Selection */}
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                            {(['normal', 'warmup', 'drop', 'failure', 'myo'] as SetType[]).map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                className={`chip ${set.type === st ? 'chip-cobalt' : ''}`}
+                                style={{ padding: '4px 9px', fontSize: 11 }}
+                                onClick={() => {
+                                  updateSet(wex.id, set.id, {
+                                    type: st,
+                                    rir: st === 'warmup' || st === 'drop' || st === 'failure' ? null : set.rir,
+                                  });
+                                  setSetTypePicker(null);
+                                }}
+                              >
+                                {SET_TYPE_META[st].badge ? `${SET_TYPE_META[st].badge} · ` : ''}
+                                {SET_TYPE_META[st].label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Row 2: Dedicated Actions Bar */}
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              paddingTop: 7,
+                              borderTop: '1px solid var(--border-subtle)',
                             }}
                           >
-                            <Trash2 size={11} /> Delete
-                          </button>
+                            {!isDuration ? (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                style={{ minHeight: 30, padding: '0 10px', fontSize: 11.5, color: 'var(--cyan)' }}
+                                onClick={() => {
+                                  addDropSetAfter(wex.id, set.id);
+                                  setSetTypePicker(null);
+                                }}
+                              >
+                                <Layers size={12} /> + Drop Set Below
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Timed set</span>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-danger-soft btn-sm"
+                              style={{ minHeight: 30, padding: '0 10px', fontSize: 11.5 }}
+                              onClick={() => {
+                                deleteSet(wex.id, set.id);
+                                setSetTypePicker(null);
+                              }}
+                            >
+                              <Trash2 size={12} /> Delete Set
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>
                   );
                 })}
 
+                {/* Card Footer: Add Set + Warm-Up (or Inline Hold Timer for Duration lifts) */}
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                   <button
                     type="button"
@@ -771,14 +872,38 @@ export function ActiveWorkoutPage() {
                   >
                     <Plus size={14} /> Add Set
                   </button>
-                  {!isDuration && (
+                  {isDuration ? (
+                    <button
+                      type="button"
+                      className={`btn btn-sm mono ${isHoldActive ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{ flex: 1.3, color: isHoldActive ? '#ffffff' : 'var(--cobalt-bright)' }}
+                      onClick={() => {
+                        if (isHoldActive) {
+                          setHoldTimer(null);
+                        } else {
+                          const sec = Math.max(5, defaultHoldSec);
+                          setHoldTimer({ wexId: wex.id, endsAt: Date.now() + sec * 1000, totalSec: sec });
+                        }
+                      }}
+                    >
+                      {isHoldActive ? (
+                        <>
+                          <Square size={12} fill="currentColor" /> {holdRemainingSec}s
+                        </>
+                      ) : (
+                        <>
+                          <Play size={12} fill="currentColor" /> {defaultHoldSec}s Hold
+                        </>
+                      )}
+                    </button>
+                  ) : (
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       style={{ flex: 1, color: 'var(--amber)' }}
                       onClick={() => addSetToExercise(wex.id, 'warmup')}
                     >
-                      <Flame size={13} /> + Warm-Up
+                      <Flame size={13} /> Warm-Up
                     </button>
                   )}
                 </div>
@@ -788,7 +913,7 @@ export function ActiveWorkoutPage() {
         )}
 
         {/* Bottom Actions */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
           <button
             id="active-add-exercise-btn"
             type="button"
@@ -801,13 +926,14 @@ export function ActiveWorkoutPage() {
           {!confirmDiscard ? (
             <button
               type="button"
-              className="btn btn-danger-soft btn-block"
+              className="btn btn-danger-ghost btn-sm"
+              style={{ alignSelf: 'center', marginTop: 8, padding: '0 16px' }}
               onClick={() => setConfirmDiscard(true)}
             >
               Discard Workout
             </button>
           ) : (
-            <div className="card-compact" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div className="card-compact" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 4 }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--danger)' }}>
                 Discard all logged sets?
               </span>
@@ -824,19 +950,19 @@ export function ActiveWorkoutPage() {
         </div>
       </div>
 
-      {/* Superset Next Cue Dock (shown after Exercise A instead of interrupting with a rest timer) */}
+      {/* Superset Next Cue Dock (clean full-name display) */}
       {!restTimer.active && supersetNextHint && (
         <div
           className="rest-dock"
           style={{
-            borderColor: 'hsla(192, 92%, 52%, 0.5)',
+            borderColor: 'hsla(192, 92%, 56%, 0.45)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 10,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
             <div
               style={{
                 width: 34,
@@ -852,19 +978,25 @@ export function ActiveWorkoutPage() {
             >
               <ArrowRight size={17} />
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 11, color: 'var(--cyan)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Superset · Move Immediately
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontSize: 10.5, color: 'var(--cyan)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Superset · Next Up
               </div>
-              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                Next: {supersetNextHint.nextExerciseName}
+              <div className="clamp-2" style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
+                {supersetNextHint.nextExerciseName}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                Rest {supersetNextHint.restAfterSec}s starts after you check off Exercise B
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>
+                {supersetNextHint.restAfterSec}s rest starts after this set
               </div>
             </div>
           </div>
-          <button type="button" className="btn-icon" onClick={clearSupersetHint} aria-label="Dismiss hint">
+          <button
+            type="button"
+            className="btn-icon"
+            style={{ width: 32, height: 32, minHeight: 32, flexShrink: 0 }}
+            onClick={clearSupersetHint}
+            aria-label="Dismiss hint"
+          >
             <X size={15} />
           </button>
         </div>
@@ -927,7 +1059,7 @@ export function ActiveWorkoutPage() {
                 <X size={18} />
               </button>
             </div>
-            <div className="modal-body">
+            <div className="modal-body has-footer">
               <div className="stat-grid" style={{ marginBottom: 16 }}>
                 <div className="stat-tile" style={{ textAlign: 'center' }}>
                   <div className="stat-value">{formatElapsed(elapsedSec)}</div>
@@ -935,7 +1067,7 @@ export function ActiveWorkoutPage() {
                 </div>
                 <div className="stat-tile" style={{ textAlign: 'center' }}>
                   <div className="stat-value">{activeWorkout.completedSets}</div>
-                  <div className="stat-label">Checked Sets</div>
+                  <div className="stat-label">Checked {setsLabel}</div>
                 </div>
                 <div className="stat-tile" style={{ textAlign: 'center' }}>
                   <div className="stat-value">
@@ -962,7 +1094,7 @@ export function ActiveWorkoutPage() {
                 </div>
               )}
 
-              <div style={{ marginBottom: 14 }}>
+              <div style={{ marginBottom: 16 }}>
                 <label className="field-label" htmlFor="session-notes-input">
                   Session Notes (Optional)
                 </label>
@@ -976,48 +1108,59 @@ export function ActiveWorkoutPage() {
               </div>
 
               {activeWorkout.routineId && (
-                <label
+                <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 10,
-                    fontSize: 13.5,
-                    marginBottom: 18,
-                    cursor: 'pointer',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '10px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-input)',
+                    border: '1px solid var(--border-subtle)',
                   }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={updateTemplate}
-                    onChange={(e) => setUpdateTemplate(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: 'var(--cobalt)' }}
-                  />
-                  <span>Update routine template with today's exercise changes (leave unchecked to keep template unchanged)</span>
-                </label>
+                  <div>
+                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>Update routine template</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 1 }}>
+                      Keep off to save skipped or swapped lifts for today only
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={updateTemplate}
+                    className="toggle-switch"
+                    onClick={() => setUpdateTemplate((v) => !v)}
+                    aria-label="Update routine template"
+                  >
+                    <span className="toggle-switch-knob" />
+                  </button>
+                </div>
               )}
+            </div>
 
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ flex: 1 }}
-                  onClick={() => setShowFinishSheet(false)}
-                >
-                  Keep Lifting
-                </button>
-                <button
-                  id="confirm-finish-workout-btn"
-                  type="button"
-                  className="btn btn-emerald"
-                  style={{ flex: 2 }}
-                  onClick={() => {
-                    finishActiveWorkout({ updateTemplate, notes: finishNotes });
-                    setShowFinishSheet(false);
-                  }}
-                >
-                  Save Session
-                </button>
-              </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => setShowFinishSheet(false)}
+              >
+                Keep Lifting
+              </button>
+              <button
+                id="confirm-finish-workout-btn"
+                type="button"
+                className="btn btn-emerald"
+                style={{ flex: 2 }}
+                onClick={() => {
+                  finishActiveWorkout({ updateTemplate, notes: finishNotes });
+                  setShowFinishSheet(false);
+                }}
+              >
+                Save Session
+              </button>
             </div>
           </div>
         </div>

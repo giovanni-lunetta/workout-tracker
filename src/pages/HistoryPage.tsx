@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Dumbbell, MapPin, RotateCcw, Trash2, Trophy } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  Dumbbell,
+  Layers,
+  MapPin,
+  RotateCcw,
+  Trash2,
+  Trophy,
+} from 'lucide-react';
 import { formatDateKey } from '../core/analytics';
 import { SET_TYPE_META } from '../core/types';
 import type { WorkoutSession } from '../core/types';
@@ -94,7 +106,9 @@ export function HistoryPage() {
       <header className="page-header">
         <div>
           <h1 className="page-title">History</h1>
-          <p className="page-subtitle">{workouts.length} logged sessions</p>
+          <p className="page-subtitle">
+            {workouts.length} logged {workouts.length === 1 ? 'session' : 'sessions'}
+          </p>
         </div>
         {selectedDateKey && (
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedDateKey(null)}>
@@ -220,7 +234,7 @@ export function HistoryPage() {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 800, fontSize: 15.5, color: 'var(--text-primary)' }}>{w.name}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         <span>{dateLabel}</span>
@@ -231,21 +245,29 @@ export function HistoryPage() {
                         )}
                       </div>
                     </div>
-                    {w.prCount > 0 && (
-                      <span className="chip chip-amber mono" style={{ padding: '2px 8px', fontSize: 11 }}>
-                        <Trophy size={11} /> {w.prCount} PR
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {w.prCount > 0 && (
+                        <span className="chip chip-amber mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                          <Trophy size={11} /> {w.prCount} {w.prCount === 1 ? 'PR' : 'PRs'}
+                        </span>
+                      )}
+                      <span style={{ color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}>
+                        {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                       </span>
-                    )}
+                    </div>
                   </div>
 
-                  <div style={{ display: 'flex', gap: 14, marginTop: 10, fontSize: 12, color: 'var(--text-secondary)' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 10, fontSize: 12, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
+                    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <Clock size={13} color="var(--cobalt-bright)" /> {mins}m
                     </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} className="mono">
+                    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       <Dumbbell size={13} color="var(--emerald)" /> {w.totalVolume.toLocaleString()} {w.unit}
                     </span>
-                    <span className="mono">{w.completedSets} sets</span>
+                    <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Layers size={13} color="var(--text-muted)" /> {w.completedSets} {w.completedSets === 1 ? 'set' : 'sets'}
+                    </span>
                   </div>
                 </button>
 
@@ -278,8 +300,8 @@ export function HistoryPage() {
                                     justifyContent: 'space-between',
                                     fontSize: 12.5,
                                     color: 'var(--text-secondary)',
-                                    padding: '3px 6px',
-                                    borderRadius: 6,
+                                    padding: '4px 8px',
+                                    borderRadius: 7,
                                     background: 'var(--bg-input)',
                                   }}
                                 >
@@ -309,7 +331,7 @@ export function HistoryPage() {
                       })}
                     </div>
 
-                    <div style={{ marginTop: 14, display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
                       {confirmDeleteId === w.id ? (
                         <>
                           <button
@@ -330,7 +352,7 @@ export function HistoryPage() {
                       ) : (
                         <button
                           type="button"
-                          className="btn btn-danger-soft btn-sm"
+                          className="btn btn-danger-ghost btn-sm"
                           onClick={() => setConfirmDeleteId(w.id)}
                         >
                           <Trash2 size={13} /> Delete Session

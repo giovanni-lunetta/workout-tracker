@@ -16,7 +16,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
       {
         id: 'stab_upper_a',
         name: 'Upper A',
-        subtitle: '~33.5 min · Chest · Mid-Back · Delts · Arms + Cuff Prep',
+        subtitle: '~34 min · Chest · Mid-Back · Delts · Arms + Cuff Prep',
         exercises: [
           {
             id: 'sua_p1',
@@ -26,7 +26,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRepMax: 15,
             targetRir: 3,
             restSeconds: 30,
-            notes: 'Prep 1 (12-15/arm · Easy): Elbow pinned to ribs at 90 deg; slow control',
+            notes: 'Prep 1 (12-15/arm · Easy): Elbow pinned to ribs at 90°; slow control',
           },
           {
             id: 'sua_p2',
@@ -47,7 +47,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRir: 2,
             restSeconds: 90,
             supersetGroupId: 'ss_sua_1',
-            notes: '1A: Safety catches 1-2 in above chest; elbows tucked 30-45 deg; stop at torso line',
+            notes: '1A: Safety catches 1-2 in above chest; elbows tucked 30–45°; stop at torso line',
           },
           {
             id: 'sua_1b',
@@ -80,7 +80,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRir: 2,
             restSeconds: 90,
             supersetGroupId: 'ss_sua_2',
-            notes: '2B (90s after pair): Slight 10 deg lean; stop shy of slack dead hang',
+            notes: '2B (90s after pair): Slight 10° lean; stop shy of slack dead hang',
           },
           {
             id: 'sua_3a',
@@ -124,14 +124,14 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRir: 2,
             restSeconds: 60,
             supersetGroupId: 'ss_sua_4',
-            notes: '4B (60s after pair): Elbows tucked 30-45 deg; stop before elbows drop past torso',
+            notes: '4B (60s after pair): Elbows tucked 30–45°; stop before elbows drop past torso',
           },
         ],
       },
       {
         id: 'stab_lower_a',
         name: 'Lower A',
-        subtitle: '~34.2 min · Quads · Hamstrings · Upper Glutes · Calves + McGill Big 3',
+        subtitle: '~34 min · Quads · Hamstrings · Upper Glutes · Calves + McGill Big 3',
         exercises: [
           {
             id: 'sla_p1',
@@ -141,7 +141,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRepMax: 10,
             targetRir: 3,
             restSeconds: 30,
-            notes: 'Prep 1 (3-2-1 · 8-10s holds): 360-deg brace; neutral spine; breathe behind brace',
+            notes: 'Prep 1 (3-2-1 · 8-10s holds): 360° brace; neutral spine; breathe behind brace',
           },
           {
             id: 'sla_1',
@@ -151,7 +151,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRepMax: 12,
             targetRir: 2,
             restSeconds: 120,
-            notes: 'Straight sets (2 min rest): Cap depth at ~90 deg hip flexion; sacrum pinned',
+            notes: 'Straight sets (2 min rest): Cap depth at ~90° hip flexion; sacrum pinned',
           },
           {
             id: 'sla_2a',
@@ -184,7 +184,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRir: 1,
             restSeconds: 75,
             supersetGroupId: 'ss_sla_3',
-            notes: '3A: 20-30 deg flat-back lean; controlled mid-range',
+            notes: '3A: 20–30° flat-back lean; controlled mid-range',
           },
           {
             id: 'sla_3b',
@@ -195,7 +195,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRir: 2,
             restSeconds: 75,
             supersetGroupId: 'ss_sla_3',
-            notes: '3B (10-12/side · 75s after pair): Brace 360 deg; press straight out; hold 2 sec',
+            notes: '3B (10-12/side · 75s after pair): Brace 360°; press straight out; hold 2 sec',
           },
           {
             id: 'sla_4',
@@ -212,7 +212,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
       {
         id: 'stab_upper_b',
         name: 'Upper B',
-        subtitle: '~35.0 min · Lats · Chest · Mid-Back · Delts · Arms + Prone T/Y Prep',
+        subtitle: '~35 min · Lats · Chest · Mid-Back · Delts · Arms + Prone T/Y Prep',
         exercises: [
           {
             id: 'sub_p1',
@@ -222,7 +222,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRepMax: 15,
             targetRir: 3,
             restSeconds: 30,
-            notes: 'Prep 1 (12-15/arm · Easy): Elbow pinned to ribs at 90 deg; slow control',
+            notes: 'Prep 1 (12-15/arm · Easy): Elbow pinned to ribs at 90°; slow control',
           },
           {
             id: 'sub_p2',
@@ -327,7 +327,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
       {
         id: 'stab_lower_b',
         name: 'Lower B',
-        subtitle: '~33.0 min · Quads · Glute Max · Hamstrings · Adductors + Stir the Pot',
+        subtitle: '~33 min · Quads · Glute Max · Hamstrings · Adductors + Stir the Pot',
         exercises: [
           {
             id: 'slb_p1',
@@ -337,7 +337,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRepMax: 10,
             targetRir: 3,
             restSeconds: 30,
-            notes: 'Prep 1 (3-2-1 · 8-10s holds): 360-deg brace; neutral spine; breathe behind brace',
+            notes: 'Prep 1 (3-2-1 · 8-10s holds): 360° brace; neutral spine; breathe behind brace',
           },
           {
             id: 'slb_1',
@@ -347,7 +347,7 @@ export function createStabilityBlueprintSplit(): WorkoutSplit {
             targetRepMax: 10,
             targetRir: 2,
             restSeconds: 95,
-            notes: 'Straight sets (8-10/leg · 90-105s): Hand on rack for balance; cap depth at ~90 deg',
+            notes: 'Straight sets (8-10/leg · 90-105s): Hand on rack for balance; cap depth at ~90°',
           },
           {
             id: 'slb_2a',

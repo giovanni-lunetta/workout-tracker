@@ -73,6 +73,10 @@ export function getPreviousGhostsForExercise(
   }));
 }
 
+function formatRange(min: number, max: number, unitSuffix = ''): string {
+  return min === max ? `${min}${unitSuffix}` : `${min}–${max}${unitSuffix}`;
+}
+
 /**
  * Smart Progressive Overload Engine (Double Progression + RIR Autoregulation).
  * Gym-aware and handles duration/bodyweight exercises cleanly.
@@ -86,13 +90,15 @@ export function computeOverloadRecommendation(
   targetRir = 2,
   gymId?: string | null
 ): OverloadRecommendation {
+  const repRangeLabel = formatRange(targetRepMin, targetRepMax);
+
   if (!exercise) {
     return {
       status: 'baseline',
       headline: 'Log your baseline',
       detail: 'Complete a session to unlock automatic progression targets.',
       suggestedWeight: null,
-      suggestedReps: targetRepMin,
+      suggestedReps: null,
       lastSummary: null,
     };
   }
@@ -102,20 +108,21 @@ export function computeOverloadRecommendation(
     if (!last) {
       return {
         status: 'baseline',
-        headline: `Target ${targetRepMin}–${targetRepMax}s holds`,
+        headline: `Target ${formatRange(targetRepMin, targetRepMax, 's')} holds`,
         detail: 'Focus on crisp isometric bracing and steady breathing.',
         suggestedWeight: null,
-        suggestedReps: targetRepMin,
+        suggestedReps: null,
         lastSummary: null,
       };
     }
     const maxSec = Math.max(...last.sets.map((s) => s.reps ?? s.durationSec ?? 0));
+    const nextSec = Math.min(targetRepMax, maxSec + 2);
     return {
       status: 'add_reps',
-      headline: `Target ${Math.min(targetRepMax, maxSec + 2)}s holds`,
+      headline: `Target ${nextSec}s holds`,
       detail: `Last session hit ${maxSec}s. Build control smoothly up to ${targetRepMax}s.`,
       suggestedWeight: null,
-      suggestedReps: Math.min(targetRepMax, maxSec + 2),
+      suggestedReps: nextSec,
       lastSummary: `Last: ${maxSec}s`,
       fromOtherGym: last.fromOtherGym,
     };
@@ -126,9 +133,9 @@ export function computeOverloadRecommendation(
     return {
       status: 'baseline',
       headline: 'Establish baseline',
-      detail: `Aim for ${targetRepMin}–${targetRepMax} clean reps with ~${targetRir} RIR.`,
+      detail: `Aim for ${repRangeLabel} clean reps with ~${targetRir} RIR.`,
       suggestedWeight: null,
-      suggestedReps: targetRepMin,
+      suggestedReps: null,
       lastSummary: null,
     };
   }
@@ -141,9 +148,9 @@ export function computeOverloadRecommendation(
     return {
       status: 'baseline',
       headline: 'Establish baseline',
-      detail: `Target ${targetRepMin}–${targetRepMax} working reps.`,
+      detail: `Target ${repRangeLabel} working reps.`,
       suggestedWeight: null,
-      suggestedReps: targetRepMin,
+      suggestedReps: null,
       lastSummary: null,
       fromOtherGym: last.fromOtherGym,
     };
@@ -239,7 +246,7 @@ export function computeOverloadRecommendation(
     headline: `${topWeight} ${unit} × ${nextRepGoal} reps`,
     detail: last.fromOtherGym
       ? `Based on ${last.fromOtherGym} — adjust load if this gym's stack/pulley differs.`
-      : `Keep ${topWeight} ${unit} and beat last session by +1 rep per set (range ${targetRepMin}–${targetRepMax}).`,
+      : `Keep ${topWeight} ${unit} and beat last session by +1 rep per set (target ${repRangeLabel}).`,
     suggestedWeight: topWeight,
     suggestedReps: nextRepGoal,
     lastSummary,

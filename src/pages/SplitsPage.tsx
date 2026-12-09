@@ -130,44 +130,59 @@ export function SplitsPage() {
               borderColor: split.isActive ? 'hsla(221, 92%, 62%, 0.42)' : 'var(--border-subtle)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <h2 style={{ margin: 0, fontSize: 17, fontWeight: 800, letterSpacing: '-0.015em' }}>
-                    {split.name}
-                  </h2>
-                  {split.isActive && <span className="chip chip-cobalt">Active Split</span>}
-                </div>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  {split.description}
-                </p>
+            {/* Status Row + Actions */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {split.isActive ? (
+                  <span className="chip chip-cobalt" style={{ padding: '2px 8px', fontSize: 10.5 }}>
+                    Active Split
+                  </span>
+                ) : (
+                  <span className="chip mono" style={{ padding: '2px 8px', fontSize: 10.5 }}>
+                    {split.daysPerWeek}d / wk
+                  </span>
+                )}
+                {split.isActive && (
+                  <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    {split.daysPerWeek}d / wk
+                  </span>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
                 <button
                   type="button"
                   className="btn-icon"
-                  style={{ width: 32, height: 32, minHeight: 32 }}
+                  style={{ width: 30, height: 30, minHeight: 30 }}
                   onClick={() => duplicateSplit(split.id)}
                   title="Duplicate Split"
                   aria-label={`Duplicate ${split.name}`}
                 >
-                  <Copy size={14} />
+                  <Copy size={13} />
                 </button>
                 {splits.length > 1 && (
                   <button
                     type="button"
                     className="btn-icon"
-                    style={{ width: 32, height: 32, minHeight: 32 }}
+                    style={{ width: 30, height: 30, minHeight: 30 }}
                     onClick={() => deleteSplit(split.id)}
                     title="Delete Split"
                     aria-label={`Delete ${split.name}`}
                   >
-                    <Trash2 size={14} color="var(--danger)" />
+                    <Trash2 size={13} color="var(--danger)" />
                   </button>
                 )}
               </div>
             </div>
+
+            <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.25 }}>
+              {split.name}
+            </h2>
+            {split.description && (
+              <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                {split.description}
+              </p>
+            )}
 
             {!split.isActive && (
               <button
@@ -182,60 +197,66 @@ export function SplitsPage() {
 
             {/* Routine Days List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
-              {split.routines.map((rt, rIdx) => (
-                <div
-                  key={rt.id}
-                  className="card-compact"
-                  style={{
-                    background: 'var(--bg-input)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                  }}
-                >
-                  <button
-                    type="button"
-                    style={{ minWidth: 0, flex: 1, textAlign: 'left' }}
-                    onClick={() => setPreviewTarget({ split, routine: rt })}
+              {split.routines.map((rt, rIdx) => {
+                const totalSets = rt.exercises.reduce((s, e) => s + e.defaultSets, 0);
+                return (
+                  <div
+                    key={rt.id}
+                    className="card-compact"
+                    style={{
+                      background: 'var(--bg-input)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="mono" style={{ fontSize: 11, color: 'var(--cobalt-bright)', fontWeight: 700 }}>
-                        D{rIdx + 1}
-                      </span>
-                      <span style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {rt.name}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {rt.exercises.length > 0
-                        ? rt.exercises.map((e) => exMap.get(e.exerciseId)?.name ?? e.exerciseId).join(' · ')
-                        : 'No exercises yet'}
-                    </div>
-                  </button>
-
-                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     <button
                       type="button"
-                      className="btn-icon"
-                      style={{ width: 34, height: 34, minHeight: 34 }}
-                      onClick={() => setEditingRoutine({ splitId: split.id, routine: JSON.parse(JSON.stringify(rt)) })}
-                      aria-label={`Edit ${rt.name}`}
-                    >
-                      <Edit3 size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      style={{ padding: '0 10px' }}
+                      style={{ minWidth: 0, flex: 1, textAlign: 'left' }}
                       onClick={() => setPreviewTarget({ split, routine: rt })}
-                      aria-label={`Preview and start ${rt.name}`}
                     >
-                      <Play size={13} fill="currentColor" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--cobalt-bright)', fontWeight: 700, flexShrink: 0 }}>
+                          D{rIdx + 1}
+                        </span>
+                        <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {rt.name}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+                        <span className="mono">{rt.exercises.length} {rt.exercises.length === 1 ? 'lift' : 'lifts'}</span>
+                        {' · '}
+                        <span className="mono">{totalSets} {totalSets === 1 ? 'set' : 'sets'}</span>
+                        {rt.subtitle && (
+                          <span style={{ color: 'var(--text-muted)' }}> · {rt.subtitle.replace(/^~[\d.]+\s*min\s*·\s*/i, '')}</span>
+                        )}
+                      </div>
                     </button>
+
+                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        style={{ width: 34, height: 34, minHeight: 34 }}
+                        onClick={() => setEditingRoutine({ splitId: split.id, routine: JSON.parse(JSON.stringify(rt)) })}
+                        aria-label={`Edit ${rt.name}`}
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ padding: '0 10px' }}
+                        onClick={() => setPreviewTarget({ split, routine: rt })}
+                        aria-label={`Preview and start ${rt.name}`}
+                      >
+                        <Play size={13} fill="currentColor" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
 
               <button
                 type="button"
@@ -259,7 +280,7 @@ export function SplitsPage() {
                 <X size={18} />
               </button>
             </div>
-            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="modal-body has-footer" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label className="field-label" htmlFor="new-split-name">Split Name</label>
                 <input
@@ -297,6 +318,8 @@ export function SplitsPage() {
                   ))}
                 </div>
               </div>
+            </div>
+            <div className="modal-footer">
               <button
                 type="button"
                 className="btn btn-primary btn-block"
@@ -321,7 +344,7 @@ export function SplitsPage() {
               </button>
             </div>
 
-            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
+            <div className="modal-body has-footer" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div>
                   <label className="field-label">Day Name</label>
@@ -364,7 +387,7 @@ export function SplitsPage() {
                 </button>
               </div>
 
-              <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {editingRoutine.routine.exercises.map((item, idx) => {
                   const ex = exMap.get(item.exerciseId);
                   const nextItem = editingRoutine.routine.exercises[idx + 1];
@@ -379,9 +402,9 @@ export function SplitsPage() {
                         borderLeft: item.supersetGroupId ? '3px solid var(--cyan)' : undefined,
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
                         <strong style={{ fontSize: 13.5 }}>{ex?.name ?? item.exerciseId}</strong>
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                           {idx < editingRoutine.routine.exercises.length - 1 && (
                             <button
                               type="button"
@@ -403,6 +426,7 @@ export function SplitsPage() {
                                 },
                               });
                             }}
+                            aria-label="Remove lift"
                           >
                             <Trash2 size={14} color="var(--danger)" />
                           </button>
@@ -456,32 +480,33 @@ export function SplitsPage() {
                   </div>
                 )}
               </div>
+            </div>
 
-              <div style={{ display: 'flex', gap: 10, paddingTop: 8 }}>
-                {splits
-                  .find((s) => s.id === editingRoutine.splitId)
-                  ?.routines.some((r) => r.id === editingRoutine.routine.id) && (
-                  <button
-                    type="button"
-                    className="btn btn-danger-soft"
-                    onClick={() => {
-                      deleteRoutine(editingRoutine.splitId, editingRoutine.routine.id);
-                      setEditingRoutine(null);
-                    }}
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                )}
+            <div className="modal-footer">
+              {splits
+                .find((s) => s.id === editingRoutine.splitId)
+                ?.routines.some((r) => r.id === editingRoutine.routine.id) && (
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  style={{ flex: 1 }}
-                  disabled={!editingRoutine.routine.name.trim()}
-                  onClick={handleSaveRoutine}
+                  className="btn btn-danger-soft"
+                  onClick={() => {
+                    deleteRoutine(editingRoutine.splitId, editingRoutine.routine.id);
+                    setEditingRoutine(null);
+                  }}
+                  aria-label="Delete routine day"
                 >
-                  Save Routine Day
+                  <Trash2 size={16} />
                 </button>
-              </div>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                disabled={!editingRoutine.routine.name.trim()}
+                onClick={handleSaveRoutine}
+              >
+                Save Routine Day
+              </button>
             </div>
           </div>
         </div>
