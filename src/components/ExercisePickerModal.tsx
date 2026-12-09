@@ -47,6 +47,7 @@ export function ExercisePickerModal({
   const [customEquip, setCustomEquip] = useState<EquipmentType>('dumbbell');
   const [customType, setCustomType] = useState<ExerciseTrackingType>('weight_reps');
   const [customCues, setCustomCues] = useState('');
+  const [customVideoUrl, setCustomVideoUrl] = useState('');
 
   const allExercises = getAllExercises();
 
@@ -67,6 +68,7 @@ export function ExercisePickerModal({
 
   const handleCreateCustom = () => {
     if (!customName.trim()) return;
+    const trimmedUrl = customVideoUrl.trim();
     const created = addCustomExercise({
       name: customName.trim(),
       primaryMuscle: customPrimary,
@@ -74,6 +76,8 @@ export function ExercisePickerModal({
       equipment: customEquip,
       trackingType: customType,
       cues: customCues.trim() || 'Custom movement.',
+      videoUrl: trimmedUrl || undefined,
+      videoLabel: trimmedUrl ? 'Watch Video' : undefined,
       defaultIncrementLbs: 5,
       defaultIncrementKg: 2.5,
     });
@@ -159,6 +163,18 @@ export function ExercisePickerModal({
                   <option value="assisted_bodyweight">Assisted Bodyweight</option>
                   <option value="duration">Timed Hold (seconds)</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="field-label" htmlFor="custom-ex-video">Form Video Link (Optional — YouTube, etc.)</label>
+                <input
+                  id="custom-ex-video"
+                  type="url"
+                  className="input"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  value={customVideoUrl}
+                  onChange={(e) => setCustomVideoUrl(e.target.value)}
+                />
               </div>
 
               <div>

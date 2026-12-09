@@ -8,12 +8,14 @@ import {
   Flame,
   Link2,
   MoreHorizontal,
+  PlayCircle,
   Plus,
   RefreshCw,
   StickyNote,
   Timer,
   Trash2,
   TrendingUp,
+  Video,
   X,
 } from 'lucide-react';
 import { setScreenWakeLock } from '../adapters/wakeLock';
@@ -42,6 +44,8 @@ export function ActiveWorkoutPage() {
   const workouts = useStore((s) => s.workouts);
   const settings = useStore((s) => s.settings);
   const restTimer = useStore((s) => s.restTimer);
+  const customExercises = useStore((s) => s.customExercises);
+  const exerciseVideoUrls = useStore((s) => s.exerciseVideoUrls);
   const getAllExercises = useStore((s) => s.getAllExercises);
 
   const setShowActiveWorkoutScreen = useStore((s) => s.setShowActiveWorkoutScreen);
@@ -53,6 +57,7 @@ export function ActiveWorkoutPage() {
   const toggleSupersetWithNext = useStore((s) => s.toggleSupersetWithNext);
   const updateExerciseRestSeconds = useStore((s) => s.updateExerciseRestSeconds);
   const updateExerciseNote = useStore((s) => s.updateExerciseNote);
+  const setExerciseVideoUrl = useStore((s) => s.setExerciseVideoUrl);
   const addSetToExercise = useStore((s) => s.addSetToExercise);
   const insertWarmupSets = useStore((s) => s.insertWarmupSets);
   const updateSet = useStore((s) => s.updateSet);
@@ -75,8 +80,10 @@ export function ActiveWorkoutPage() {
   const [updateTemplate, setUpdateTemplate] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
-  const allExercises = getAllExercises();
-  const exMap = useMemo(() => new Map(allExercises.map((e) => [e.id, e])), [allExercises]);
+  const exMap = useMemo(
+    () => new Map(getAllExercises().map((e) => [e.id, e])),
+    [getAllExercises, customExercises, exerciseVideoUrls]
+  );
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -242,6 +249,26 @@ export function ActiveWorkoutPage() {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                    {ex?.videoUrl && (
+                      <a
+                        href={ex.videoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-icon"
+                        style={{
+                          width: 32,
+                          height: 32,
+                          minHeight: 32,
+                          background: 'var(--cobalt-dim)',
+                          borderColor: 'hsla(221, 96%, 56%, 0.35)',
+                          color: 'var(--cobalt-bright)',
+                        }}
+                        aria-label={`Watch form video for ${ex.name}`}
+                        title={ex.videoLabel ?? 'Watch Form Video'}
+                      >
+                        <PlayCircle size={15} />
+                      </a>
+                    )}
                     <button
                       type="button"
                       className="btn-icon"
@@ -357,13 +384,28 @@ export function ActiveWorkoutPage() {
                       </button>
                     </div>
 
+                    {/* Form Video Link Editor */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <Video size={12} color="var(--cobalt-bright)" /> Form Video Link
+                      </span>
+                      <input
+                        type="url"
+                        className="input"
+                        style={{ minHeight: 34, fontSize: 12 }}
+                        placeholder="Paste YouTube or video URL..."
+                        value={ex?.videoUrl ?? ''}
+                        onChange={(e) => setExerciseVideoUrl(wex.exerciseId, e.target.value)}
+                      />
+                    </div>
+
                     {/* Per-exercise Rest Timer Preset */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 600 }}>
                         Rest Timer:
                       </span>
                       <div style={{ display: 'flex', gap: 5 }}>
-                        {[60, 90, 120, 150, 180].map((sec) => (
+                        {[30, 60, 75, 90, 120].map((sec) => (
                           <button
                             key={sec}
                             type="button"

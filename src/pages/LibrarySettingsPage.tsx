@@ -2,13 +2,16 @@ import { useMemo, useRef, useState } from 'react';
 import {
   Copy,
   Download,
+  ExternalLink,
   FileSpreadsheet,
+  PlayCircle,
   Plus,
   Search,
   Smartphone,
   Sparkles,
   Trash2,
   Upload,
+  Video,
 } from 'lucide-react';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { exportFullBackupJSON, exportWorkoutsToCSV } from '../core/csvPortability';
@@ -33,12 +36,14 @@ export function LibrarySettingsPage() {
   const splits = useStore((s) => s.splits);
   const bodyMetrics = useStore((s) => s.bodyMetrics);
   const exerciseNotes = useStore((s) => s.exerciseNotes);
+  const exerciseVideoUrls = useStore((s) => s.exerciseVideoUrls);
   const activeWorkout = useStore((s) => s.activeWorkout);
   const version = useStore((s) => s.version);
 
   const getAllExercises = useStore((s) => s.getAllExercises);
   const duplicateExercise = useStore((s) => s.duplicateExercise);
   const deleteCustomExercise = useStore((s) => s.deleteCustomExercise);
+  const setExerciseVideoUrl = useStore((s) => s.setExerciseVideoUrl);
   const updateSettings = useStore((s) => s.updateSettings);
   const loadSampleData = useStore((s) => s.loadSampleData);
   const clearSampleData = useStore((s) => s.clearSampleData);
@@ -50,13 +55,18 @@ export function LibrarySettingsPage() {
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroup | 'all'>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
+  const [videoDraft, setVideoDraft] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
   const csvInputRef = useRef<HTMLInputElement | null>(null);
 
-  const allExercises = getAllExercises();
+  const allExercises = useMemo(
+    () => getAllExercises(),
+    [getAllExercises, customExercises, exerciseVideoUrls]
+  );
   const hasSampleData = workouts.some((w) => w.id.startsWith('demo_'));
 
   const filteredExercises = useMemo(() => {
@@ -82,6 +92,7 @@ export function LibrarySettingsPage() {
       activeWorkout,
       bodyMetrics,
       exerciseNotes,
+      exerciseVideoUrls,
     });
     downloadTextFile(`tempo-backup-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json');
     setStatusMsg('Full JSON backup downloaded.');
@@ -185,58 +196,124 @@ export function LibrarySettingsPage() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {filteredExercises.map((ex) => (
-              <div key={ex.id} className="card-compact">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 14.5 }}>
-                      {ex.name}
-                      {ex.isCustom && (
-                        <span className="chip chip-cobalt" style={{ marginLeft: 7, padding: '1px 7px', fontSize: 10 }}>
-                          Custom
-                        </span>
-                      )}
+            {filteredExercises.map((ex) => {
+              const isEditingVideo = editingVideoId === ex.id;
+              return (
+                <div key={ex.id} className="card-compact">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                        {ex.name}
+                        {ex.isCustom && (
+                          <span className="chip chip-cobalt" style={{ marginLeft: 7, padding: '1px 7px', fontSize: 10 }}>
+                            Custom
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--cobalt-bright)', marginTop: 2 }}>
+                        {MUSCLE_LABELS[ex.primaryMuscle]}
+                        {ex.secondaryMuscles.length > 0 &&
+                          ` · ${ex.secondaryMuscles.map((s) => MUSCLE_LABELS[s]).join(', ')}`}
+                        {' · '}
+                        <span style={{ color: 'var(--text-muted)' }}>{EQUIPMENT_LABELS[ex.equipment]}</span>
+                      </div>
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--cobalt-bright)', marginTop: 2 }}>
-                      {MUSCLE_LABELS[ex.primaryMuscle]}
-                      {ex.secondaryMuscles.length > 0 &&
-                        ` · ${ex.secondaryMuscles.map((s) => MUSCLE_LABELS[s]).join(', ')}`}
-                      {' · '}
-                      <span style={{ color: 'var(--text-muted)' }}>{EQUIPMENT_LABELS[ex.equipment]}</span>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      style={{ width: 30, height: 30, minHeight: 30 }}
-                      onClick={() => duplicateExercise(ex.id)}
-                      title="Duplicate as custom variation"
-                      aria-label={`Duplicate ${ex.name}`}
-                    >
-                      <Copy size={13} />
-                    </button>
-                    {ex.isCustom && (
+                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        style={{
+                          width: 30,
+                          height: 30,
+                          minHeight: 30,
+                          color: ex.videoUrl ? 'var(--cobalt-bright)' : undefined,
+                        }}
+                        onClick={() => {
+                          if (isEditingVideo) {
+                            setEditingVideoId(null);
+                          } else {
+                            setEditingVideoId(ex.id);
+                            setVideoDraft(ex.videoUrl ?? '');
+                          }
+                        }}
+                        title={ex.videoUrl ? 'Edit form video link' : 'Add form video link'}
+                        aria-label={`Set video link for ${ex.name}`}
+                      >
+                        <Video size={13} />
+                      </button>
                       <button
                         type="button"
                         className="btn-icon"
                         style={{ width: 30, height: 30, minHeight: 30 }}
-                        onClick={() => deleteCustomExercise(ex.id)}
-                        title="Delete custom exercise"
-                        aria-label={`Delete ${ex.name}`}
+                        onClick={() => duplicateExercise(ex.id)}
+                        title="Duplicate as custom variation"
+                        aria-label={`Duplicate ${ex.name}`}
                       >
-                        <Trash2 size={13} color="var(--danger)" />
+                        <Copy size={13} />
                       </button>
-                    )}
+                      {ex.isCustom && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          style={{ width: 30, height: 30, minHeight: 30 }}
+                          onClick={() => deleteCustomExercise(ex.id)}
+                          title="Delete custom exercise"
+                          aria-label={`Delete ${ex.name}`}
+                        >
+                          <Trash2 size={13} color="var(--danger)" />
+                        </button>
+                      )}
+                    </div>
                   </div>
+                  {ex.cues && (
+                    <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                      {ex.cues}
+                    </p>
+                  )}
+
+                  {ex.videoUrl && !isEditingVideo && (
+                    <div style={{ marginTop: 8 }}>
+                      <a
+                        href={ex.videoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="chip chip-cobalt"
+                        style={{ textDecoration: 'none', padding: '5px 10px' }}
+                      >
+                        <PlayCircle size={13} />
+                        {ex.videoLabel ?? 'Watch Form Video'}
+                        <ExternalLink size={11} />
+                      </a>
+                    </div>
+                  )}
+
+                  {isEditingVideo && (
+                    <div style={{ marginTop: 9, display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <input
+                        type="url"
+                        className="input"
+                        style={{ minHeight: 34, fontSize: 12, flex: 1 }}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        value={videoDraft}
+                        onChange={(e) => setVideoDraft(e.target.value)}
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        style={{ minHeight: 34 }}
+                        onClick={() => {
+                          setExerciseVideoUrl(ex.id, videoDraft);
+                          setEditingVideoId(null);
+                        }}
+                      >
+                        Save
+                      </button>
+                    </div>
+                  )}
                 </div>
-                {ex.cues && (
-                  <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                    {ex.cues}
-                  </p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       ) : (

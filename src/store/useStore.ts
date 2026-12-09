@@ -5,7 +5,12 @@ import { annotateSessionPRs, computeSessionTotals } from '../core/analytics';
 import { importWorkoutsFromCSV, parseFullBackupJSON } from '../core/csvPortability';
 import { BUILT_IN_EXERCISES } from '../core/exercises';
 import { getPreviousGhostsForExercise } from '../core/progression';
-import { createDemoHistory, createStarterSplits } from '../core/starterSplits';
+import {
+  createDemoHistory,
+  createStabilityBlueprintSplit,
+  createStarterSplits,
+  STABILITY_BLUEPRINT_SPLIT_ID,
+} from '../core/starterSplits';
 import type {
   AppSettings,
   BodyMetricEntry,
@@ -25,14 +30,14 @@ export type NavTab = 'today' | 'splits' | 'history' | 'progress' | 'more';
 
 const DEFAULT_SETTINGS: AppSettings = {
   unit: 'lbs',
-  defaultRestSeconds: 120,
+  defaultRestSeconds: 90,
   barbellWeightLbs: 45,
   barbellWeightKg: 20,
   intensityMetric: 'rir',
   autoStartRestTimer: true,
   soundEnabled: true,
   keepScreenAwake: true,
-  weeklyGoalWorkouts: 4,
+  weeklyGoalWorkouts: 6,
 };
 
 function uid(prefix: string): string {
@@ -41,7 +46,7 @@ function uid(prefix: string): string {
 
 function getDefaultPersistedState(): RepForgePersistedState {
   return {
-    version: 1,
+    version: 2,
     settings: { ...DEFAULT_SETTINGS },
     customExercises: [],
     splits: createStarterSplits(),
@@ -49,6 +54,7 @@ function getDefaultPersistedState(): RepForgePersistedState {
     activeWorkout: null,
     bodyMetrics: [],
     exerciseNotes: {},
+    exerciseVideoUrls: {},
   };
 }
 
@@ -103,6 +109,7 @@ interface RepForgeStore extends RepForgePersistedState {
   addCustomExercise: (exercise: Omit<Exercise, 'id' | 'isCustom'>) => Exercise;
   duplicateExercise: (exerciseId: string) => Exercise | null;
   deleteCustomExercise: (exerciseId: string) => void;
+  setExerciseVideoUrl: (exerciseId: string, url: string) => void;
 
   // History & body metrics
   deleteWorkout: (workoutId: string) => void;
@@ -128,6 +135,7 @@ function extractPersisted(state: RepForgeStore): RepForgePersistedState {
     activeWorkout: state.activeWorkout,
     bodyMetrics: state.bodyMetrics,
     exerciseNotes: state.exerciseNotes,
+    exerciseVideoUrls: state.exerciseVideoUrls ?? {},
   };
 }
 
@@ -150,24 +158,36 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     active: false,
     startedAt: 0,
     endsAt: 0,
-    totalSeconds: 120,
+    totalSeconds: 90,
   },
   lastFinishedWorkout: null,
 
   hydrate: async () => {
     const saved = await webStorageAdapter.load();
     if (saved) {
+      let splits = saved.splits && saved.splits.length > 0 ? saved.splits : createStarterSplits();
+      let migrated = false;
+
+      // Auto-add the imported 6-Day Stability-First Blueprint on existing installs without losing any data
+      if (!splits.some((s) => s.id === STABILITY_BLUEPRINT_SPLIT_ID)) {
+        const blueprint = createStabilityBlueprintSplit();
+        splits = [blueprint, ...splits.map((s) => ({ ...s, isActive: false }))];
+        migrated = true;
+      }
+
       set({
-        version: saved.version ?? 1,
+        version: 2,
         settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) },
         customExercises: saved.customExercises ?? [],
-        splits: saved.splits && saved.splits.length > 0 ? saved.splits : createStarterSplits(),
+        splits,
         workouts: saved.workouts ?? [],
         activeWorkout: saved.activeWorkout ?? null,
         bodyMetrics: saved.bodyMetrics ?? [],
         exerciseNotes: saved.exerciseNotes ?? {},
+        exerciseVideoUrls: saved.exerciseVideoUrls ?? {},
         hydrated: true,
       });
+      if (migrated) schedulePersist(get());
     } else {
       set({ ...getDefaultPersistedState(), hydrated: true });
       schedulePersist(get());
@@ -178,7 +198,20 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   setShowActiveWorkoutScreen: (open) => set({ showActiveWorkoutScreen: open }),
   dismissWorkoutSummary: () => set({ lastFinishedWorkout: null }),
 
-  getAllExercises: () => [...BUILT_IN_EXERCISES, ...get().customExercises],
+  getAllExercises: () => {
+    const overrides = get().exerciseVideoUrls ?? {};
+    return [...BUILT_IN_EXERCISES, ...get().customExercises].map((ex) => {
+      if (Object.prototype.hasOwnProperty.call(overrides, ex.id)) {
+        const val = overrides[ex.id]?.trim();
+        return {
+          ...ex,
+          videoUrl: val || undefined,
+          videoLabel: val ? ex.videoLabel ?? 'Watch Video' : undefined,
+        };
+      }
+      return ex;
+    });
+  },
 
   startEmptyWorkout: (name = 'Quick Session') => {
     const { settings } = get();
@@ -769,6 +802,17 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     schedulePersist(get());
   },
 
+  setExerciseVideoUrl: (exerciseId, url) => {
+    const cleaned = url.trim();
+    const nextMap = { ...(get().exerciseVideoUrls ?? {}), [exerciseId]: cleaned };
+    // Also update custom exercise record directly if it is custom
+    const customExercises = get().customExercises.map((e) =>
+      e.id === exerciseId ? { ...e, videoUrl: cleaned || undefined } : e
+    );
+    set({ exerciseVideoUrls: nextMap, customExercises });
+    schedulePersist(get());
+  },
+
   deleteWorkout: (workoutId) => {
     set({ workouts: get().workouts.filter((w) => w.id !== workoutId) });
     schedulePersist(get());
@@ -827,7 +871,7 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   importBackupJSON: (raw) => {
     const parsed = parseFullBackupJSON(raw);
     set({
-      version: parsed.version ?? 1,
+      version: parsed.version ?? 2,
       settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
       customExercises: parsed.customExercises ?? [],
       splits: parsed.splits.length > 0 ? parsed.splits : createStarterSplits(),
@@ -835,6 +879,7 @@ export const useStore = create<RepForgeStore>((set, get) => ({
       activeWorkout: parsed.activeWorkout ?? null,
       bodyMetrics: parsed.bodyMetrics ?? [],
       exerciseNotes: parsed.exerciseNotes ?? {},
+      exerciseVideoUrls: parsed.exerciseVideoUrls ?? {},
     });
     schedulePersist(get());
   },

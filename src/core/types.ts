@@ -45,6 +45,8 @@ export interface Exercise {
   equipment: EquipmentType;
   trackingType: ExerciseTrackingType;
   cues: string;
+  videoUrl?: string;
+  videoLabel?: string;
   isCustom?: boolean;
   defaultIncrementLbs?: number;
   defaultIncrementKg?: number;
@@ -165,6 +167,7 @@ export interface RepForgePersistedState {
   activeWorkout: WorkoutSession | null;
   bodyMetrics: BodyMetricEntry[];
   exerciseNotes: Record<string, string>; // pinned per-exercise cues/seat settings
+  exerciseVideoUrls?: Record<string, string>; // custom/override video links per exerciseId
 }
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
