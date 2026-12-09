@@ -15,6 +15,7 @@ import type {
   AppSettings,
   BodyMetricEntry,
   Exercise,
+  GymProfile,
   RepForgePersistedState,
   RestTimerState,
   RoutineTemplate,
@@ -27,6 +28,10 @@ import type {
 import type { WarmupSetSuggestion } from '../core/calculators';
 
 export type NavTab = 'today' | 'splits' | 'history' | 'progress' | 'more';
+
+const DEFAULT_GYMS: GymProfile[] = [
+  { id: 'gym_main', name: 'Main Gym' },
+];
 
 const DEFAULT_SETTINGS: AppSettings = {
   unit: 'lbs',
@@ -46,7 +51,7 @@ function uid(prefix: string): string {
 
 function getDefaultPersistedState(): RepForgePersistedState {
   return {
-    version: 2,
+    version: 3,
     settings: { ...DEFAULT_SETTINGS },
     customExercises: [],
     splits: createStarterSplits(),
@@ -55,6 +60,8 @@ function getDefaultPersistedState(): RepForgePersistedState {
     bodyMetrics: [],
     exerciseNotes: {},
     exerciseVideoUrls: {},
+    gyms: [...DEFAULT_GYMS],
+    activeGymId: 'gym_main',
   };
 }
 
@@ -63,6 +70,7 @@ interface RepForgeStore extends RepForgePersistedState {
   activeTab: NavTab;
   showActiveWorkoutScreen: boolean;
   restTimer: RestTimerState;
+  supersetNextHint: { nextExerciseName: string; restAfterSec: number } | null;
   lastFinishedWorkout: WorkoutSession | null;
 
   // Navigation & hydration
@@ -70,7 +78,14 @@ interface RepForgeStore extends RepForgePersistedState {
   setActiveTab: (tab: NavTab) => void;
   setShowActiveWorkoutScreen: (open: boolean) => void;
   dismissWorkoutSummary: () => void;
+  clearSupersetHint: () => void;
   getAllExercises: () => Exercise[];
+
+  // Gym profiles
+  addGym: (name: string, notes?: string) => GymProfile;
+  deleteGym: (gymId: string) => void;
+  setActiveGym: (gymId: string) => void;
+  setActiveWorkoutGym: (gymId: string) => void;
 
   // Active workout lifecycle
   startEmptyWorkout: (name?: string) => void;
@@ -84,6 +99,7 @@ interface RepForgeStore extends RepForgePersistedState {
   updateExerciseRestSeconds: (workoutExerciseId: string, seconds: number) => void;
   updateExerciseNote: (workoutExerciseId: string, exerciseId: string, note: string) => void;
   addSetToExercise: (workoutExerciseId: string, type?: SetType) => void;
+  addDropSetAfter: (workoutExerciseId: string, setId: string) => void;
   insertWarmupSets: (workoutExerciseId: string, warmups: WarmupSetSuggestion[]) => void;
   updateSet: (workoutExerciseId: string, setId: string, patch: Partial<SetEntry>) => void;
   toggleSetComplete: (workoutExerciseId: string, setId: string) => void;
@@ -112,7 +128,8 @@ interface RepForgeStore extends RepForgePersistedState {
   setExerciseVideoUrl: (exerciseId: string, url: string) => void;
 
   // History & body metrics
-  deleteWorkout: (workoutId: string) => void;
+  deleteWorkout: (workoutId: string) => WorkoutSession | null;
+  restoreWorkout: (session: WorkoutSession) => void;
   addBodyMetric: (entry: Omit<BodyMetricEntry, 'id' | 'timestamp'>) => void;
   deleteBodyMetric: (id: string) => void;
 
@@ -136,6 +153,8 @@ function extractPersisted(state: RepForgeStore): RepForgePersistedState {
     bodyMetrics: state.bodyMetrics,
     exerciseNotes: state.exerciseNotes,
     exerciseVideoUrls: state.exerciseVideoUrls ?? {},
+    gyms: state.gyms ?? [...DEFAULT_GYMS],
+    activeGymId: state.activeGymId ?? 'gym_main',
   };
 }
 
@@ -160,6 +179,7 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     endsAt: 0,
     totalSeconds: 90,
   },
+  supersetNextHint: null,
   lastFinishedWorkout: null,
 
   hydrate: async () => {
@@ -168,15 +188,19 @@ export const useStore = create<RepForgeStore>((set, get) => ({
       let splits = saved.splits && saved.splits.length > 0 ? saved.splits : createStarterSplits();
       let migrated = false;
 
-      // Auto-add the imported 6-Day Stability-First Blueprint on existing installs without losing any data
       if (!splits.some((s) => s.id === STABILITY_BLUEPRINT_SPLIT_ID)) {
         const blueprint = createStabilityBlueprintSplit();
         splits = [blueprint, ...splits.map((s) => ({ ...s, isActive: false }))];
         migrated = true;
       }
 
+      const gyms = saved.gyms && saved.gyms.length > 0 ? saved.gyms : [...DEFAULT_GYMS];
+      const activeGymId = saved.activeGymId && gyms.some((g) => g.id === saved.activeGymId)
+        ? saved.activeGymId
+        : gyms[0].id;
+
       set({
-        version: 2,
+        version: 3,
         settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) },
         customExercises: saved.customExercises ?? [],
         splits,
@@ -185,6 +209,8 @@ export const useStore = create<RepForgeStore>((set, get) => ({
         bodyMetrics: saved.bodyMetrics ?? [],
         exerciseNotes: saved.exerciseNotes ?? {},
         exerciseVideoUrls: saved.exerciseVideoUrls ?? {},
+        gyms,
+        activeGymId,
         hydrated: true,
       });
       if (migrated) schedulePersist(get());
@@ -197,6 +223,7 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   setActiveTab: (tab) => set({ activeTab: tab, showActiveWorkoutScreen: false }),
   setShowActiveWorkoutScreen: (open) => set({ showActiveWorkoutScreen: open }),
   dismissWorkoutSummary: () => set({ lastFinishedWorkout: null }),
+  clearSupersetHint: () => set({ supersetNextHint: null }),
 
   getAllExercises: () => {
     const overrides = get().exerciseVideoUrls ?? {};
@@ -213,13 +240,57 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     });
   },
 
+  addGym: (name, notes) => {
+    const gym: GymProfile = {
+      id: uid('gym'),
+      name: name.trim() || 'New Gym',
+      notes: notes?.trim(),
+    };
+    const nextGyms = [...(get().gyms ?? DEFAULT_GYMS), gym];
+    set({ gyms: nextGyms, activeGymId: gym.id });
+    const aw = get().activeWorkout;
+    if (aw) {
+      set({ activeWorkout: { ...aw, gymId: gym.id, gymName: gym.name } });
+    }
+    schedulePersist(get());
+    return gym;
+  },
+
+  deleteGym: (gymId) => {
+    const current = get().gyms ?? DEFAULT_GYMS;
+    if (current.length <= 1) return;
+    const nextGyms = current.filter((g) => g.id !== gymId);
+    const nextActive = get().activeGymId === gymId ? nextGyms[0].id : get().activeGymId;
+    set({ gyms: nextGyms, activeGymId: nextActive });
+    schedulePersist(get());
+  },
+
+  setActiveGym: (gymId) => {
+    set({ activeGymId: gymId });
+    schedulePersist(get());
+  },
+
+  setActiveWorkoutGym: (gymId) => {
+    const aw = get().activeWorkout;
+    const gym = (get().gyms ?? DEFAULT_GYMS).find((g) => g.id === gymId);
+    if (!gym) return;
+    set({
+      activeGymId: gym.id,
+      activeWorkout: aw ? { ...aw, gymId: gym.id, gymName: gym.name } : null,
+    });
+    schedulePersist(get());
+  },
+
   startEmptyWorkout: (name = 'Quick Session') => {
-    const { settings } = get();
+    const { settings, gyms, activeGymId } = get();
+    const gym = (gyms ?? DEFAULT_GYMS).find((g) => g.id === activeGymId) ?? DEFAULT_GYMS[0];
     const session: WorkoutSession = {
       id: uid('wk'),
       name,
       splitId: null,
       routineId: null,
+      gymId: gym.id,
+      gymName: gym.name,
       startedAt: Date.now(),
       finishedAt: null,
       durationSec: 0,
@@ -229,18 +300,20 @@ export const useStore = create<RepForgeStore>((set, get) => ({
       completedSets: 0,
       prCount: 0,
     };
-    set({ activeWorkout: session, showActiveWorkoutScreen: true });
+    set({ activeWorkout: session, showActiveWorkoutScreen: true, supersetNextHint: null });
     schedulePersist(get());
   },
 
   startRoutineWorkout: (splitId, routineId) => {
-    const { splits, workouts, settings, exerciseNotes } = get();
+    const { splits, workouts, settings, exerciseNotes, gyms, activeGymId } = get();
     const split = splits.find((s) => s.id === splitId);
     const routine = split?.routines.find((r) => r.id === routineId);
     if (!split || !routine) return;
 
+    const gym = (gyms ?? DEFAULT_GYMS).find((g) => g.id === activeGymId) ?? DEFAULT_GYMS[0];
+
     const exercises: WorkoutExercise[] = routine.exercises.map((tpl) => {
-      const ghosts = getPreviousGhostsForExercise(tpl.exerciseId, workouts);
+      const ghosts = getPreviousGhostsForExercise(tpl.exerciseId, workouts, gym.id);
       const sets: SetEntry[] = Array.from({ length: Math.max(1, tpl.defaultSets) }, (_, idx) => {
         const ghost = ghosts[idx] ?? ghosts[ghosts.length - 1];
         return {
@@ -271,6 +344,8 @@ export const useStore = create<RepForgeStore>((set, get) => ({
       name: routine.name,
       splitId,
       routineId,
+      gymId: gym.id,
+      gymName: gym.name,
       startedAt: Date.now(),
       finishedAt: null,
       durationSec: 0,
@@ -281,7 +356,7 @@ export const useStore = create<RepForgeStore>((set, get) => ({
       prCount: 0,
     };
 
-    set({ activeWorkout: session, showActiveWorkoutScreen: true });
+    set({ activeWorkout: session, showActiveWorkoutScreen: true, supersetNextHint: null });
     schedulePersist(get());
   },
 
@@ -442,15 +517,53 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     const exercises = aw.exercises.map((ex) => {
       if (ex.id !== workoutExerciseId) return ex;
       const prev = ex.sets[ex.sets.length - 1];
+      const step = aw.unit === 'lbs' ? 5 : 2.5;
+      const dropWeight =
+        type === 'drop' && prev?.weight
+          ? Math.max(0, Math.round((prev.weight * 0.8) / step) * step)
+          : prev?.weight ?? null;
+
       const newSet: SetEntry = {
         id: uid('set'),
         type,
-        weight: prev?.weight ?? null,
+        weight: type === 'warmup' && prev?.weight ? Math.max(0, Math.round((prev.weight * 0.5) / step) * step) : dropWeight,
         reps: prev?.reps ?? ex.targetRepMin ?? 10,
-        rir: prev?.rir ?? ex.targetRir ?? 2,
+        rir: type === 'normal' || type === 'myo' ? prev?.rir ?? ex.targetRir ?? 2 : null,
         completed: false,
       };
-      return { ...ex, sets: [...ex.sets, newSet] };
+      return {
+        ...ex,
+        sets: type === 'warmup' ? [newSet, ...ex.sets] : [...ex.sets, newSet],
+      };
+    });
+    set({ activeWorkout: { ...aw, exercises } });
+    schedulePersist(get());
+  },
+
+  addDropSetAfter: (workoutExerciseId, setId) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    const step = aw.unit === 'lbs' ? 5 : 2.5;
+    const exercises = aw.exercises.map((ex) => {
+      if (ex.id !== workoutExerciseId) return ex;
+      const idx = ex.sets.findIndex((s) => s.id === setId);
+      if (idx === -1) return ex;
+      const source = ex.sets[idx];
+      const nextWeight =
+        source.weight && source.weight > step
+          ? Math.max(0, Math.round((source.weight * 0.8) / step) * step)
+          : source.weight;
+      const dropSet: SetEntry = {
+        id: uid('drop'),
+        type: 'drop',
+        weight: nextWeight ?? null,
+        reps: source.reps ?? ex.targetRepMin ?? 10,
+        rir: null,
+        completed: false,
+      };
+      const copy = [...ex.sets];
+      copy.splice(idx + 1, 0, dropSet);
+      return { ...ex, sets: copy };
     });
     set({ activeWorkout: { ...aw, exercises } });
     schedulePersist(get());
@@ -505,10 +618,12 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     let justCompleted = false;
     let restSec = settings.defaultRestSeconds;
     let exName = '';
+    let exIndex = -1;
 
     const allEx = getAllExercises();
-    const exercises = activeWorkout.exercises.map((ex) => {
+    const exercises = activeWorkout.exercises.map((ex, idx) => {
       if (ex.id !== workoutExerciseId) return ex;
+      exIndex = idx;
       restSec = ex.restSeconds || settings.defaultRestSeconds;
       exName = allEx.find((e) => e.id === ex.exerciseId)?.name ?? '';
 
@@ -539,7 +654,32 @@ export const useStore = create<RepForgeStore>((set, get) => ({
 
     if (justCompleted) {
       playSetCheckClick(settings.soundEnabled);
-      if (settings.autoStartRestTimer) {
+
+      const currentEx = exIndex >= 0 ? exercises[exIndex] : null;
+      const nextEx = exIndex >= 0 ? exercises[exIndex + 1] : null;
+      const isFirstInSuperset =
+        Boolean(currentEx?.supersetGroupId) &&
+        nextEx?.supersetGroupId === currentEx?.supersetGroupId;
+
+      const setIdx = currentEx ? currentEx.sets.findIndex((s) => s.id === setId) : -1;
+      const toggledSet = currentEx && setIdx >= 0 ? currentEx.sets[setIdx] : null;
+      const nextRowIsPendingDrop =
+        currentEx && setIdx >= 0 && currentEx.sets[setIdx + 1]?.type === 'drop' && !currentEx.sets[setIdx + 1]?.completed;
+
+      if (toggledSet?.type === 'warmup' || nextRowIsPendingDrop) {
+        // Don't interrupt warm-ups or drop-set transitions with a full working rest timer
+        set({ supersetNextHint: null });
+      } else if (isFirstInSuperset && nextEx) {
+        // Superset Exercise A finished -> move directly to Exercise B, then rest after B
+        const nextName = allEx.find((e) => e.id === nextEx.exerciseId)?.name ?? 'Next Exercise';
+        set({
+          supersetNextHint: {
+            nextExerciseName: nextName,
+            restAfterSec: nextEx.restSeconds || restSec,
+          },
+        });
+      } else if (settings.autoStartRestTimer) {
+        set({ supersetNextHint: null });
         get().startRestTimer(restSec, exName);
       }
     }
@@ -814,7 +954,18 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   },
 
   deleteWorkout: (workoutId) => {
+    const found = get().workouts.find((w) => w.id === workoutId) ?? null;
     set({ workouts: get().workouts.filter((w) => w.id !== workoutId) });
+    schedulePersist(get());
+    return found;
+  },
+
+  restoreWorkout: (session) => {
+    const exists = get().workouts.some((w) => w.id === session.id);
+    if (exists) return;
+    set({
+      workouts: [session, ...get().workouts].sort((a, b) => b.startedAt - a.startedAt),
+    });
     schedulePersist(get());
   },
 

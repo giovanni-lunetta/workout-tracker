@@ -47,9 +47,16 @@ export interface Exercise {
   cues: string;
   videoUrl?: string;
   videoLabel?: string;
+  approvedSwaps?: string[];
   isCustom?: boolean;
   defaultIncrementLbs?: number;
   defaultIncrementKg?: number;
+}
+
+export interface GymProfile {
+  id: string;
+  name: string;
+  notes?: string;
 }
 
 export interface SetEntry {
@@ -84,6 +91,8 @@ export interface WorkoutSession {
   name: string;
   splitId?: string | null;
   routineId?: string | null;
+  gymId?: string | null;
+  gymName?: string;
   startedAt: number; // epoch ms
   finishedAt?: number | null; // epoch ms
   durationSec: number;
@@ -168,6 +177,8 @@ export interface RepForgePersistedState {
   bodyMetrics: BodyMetricEntry[];
   exerciseNotes: Record<string, string>; // pinned per-exercise cues/seat settings
   exerciseVideoUrls?: Record<string, string>; // custom/override video links per exerciseId
+  gyms?: GymProfile[];
+  activeGymId?: string;
 }
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {

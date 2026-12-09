@@ -8,6 +8,7 @@ export interface OverloadRecommendation {
   suggestedWeight: number | null;
   suggestedReps: number | null;
   lastSummary: string | null;
+  fromOtherGym?: string | null;
 }
 
 export interface PreviousSetGhost {
@@ -18,23 +19,39 @@ export interface PreviousSetGhost {
 }
 
 /**
- * Finds the most recent completed session containing this exercise
- * and returns its working sets for ghost-row prefill.
+ * Finds the most recent completed session containing this exercise.
+ * If gymId is provided, prefers history from that exact gym first,
+ * falling back to any gym (and flagging fromOtherGym) if no sessions exist at this gym yet.
  */
 export function getLastExercisePerformance(
   exerciseId: string,
-  workouts: WorkoutSession[]
-): { date: number; sets: SetEntry[] } | null {
+  workouts: WorkoutSession[],
+  gymId?: string | null
+): { date: number; sets: SetEntry[]; fromOtherGym?: string | null } | null {
   const sorted = [...workouts]
     .filter((w) => w.finishedAt)
     .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt));
+
+  if (gymId) {
+    for (const session of sorted) {
+      if (session.gymId !== gymId) continue;
+      const match = session.exercises.find((ex) => ex.exerciseId === exerciseId);
+      if (match) {
+        const completed = match.sets.filter((s) => s.completed);
+        if (completed.length > 0) {
+          return { date: session.finishedAt ?? session.startedAt, sets: completed, fromOtherGym: null };
+        }
+      }
+    }
+  }
 
   for (const session of sorted) {
     const match = session.exercises.find((ex) => ex.exerciseId === exerciseId);
     if (match) {
       const completed = match.sets.filter((s) => s.completed);
       if (completed.length > 0) {
-        return { date: session.finishedAt ?? session.startedAt, sets: completed };
+        const otherGym = gymId && session.gymId && session.gymId !== gymId ? session.gymName ?? 'other gym' : null;
+        return { date: session.finishedAt ?? session.startedAt, sets: completed, fromOtherGym: otherGym };
       }
     }
   }
@@ -43,9 +60,10 @@ export function getLastExercisePerformance(
 
 export function getPreviousGhostsForExercise(
   exerciseId: string,
-  workouts: WorkoutSession[]
+  workouts: WorkoutSession[],
+  gymId?: string | null
 ): PreviousSetGhost[] {
-  const last = getLastExercisePerformance(exerciseId, workouts);
+  const last = getLastExercisePerformance(exerciseId, workouts, gymId);
   if (!last) return [];
   return last.sets.map((s) => ({
     weight: s.weight,
@@ -57,9 +75,7 @@ export function getPreviousGhostsForExercise(
 
 /**
  * Smart Progressive Overload Engine (Double Progression + RIR Autoregulation).
- * - If all working sets hit >= targetRepMax (or avg RIR >= 3 at rep target), bump weight by exercise increment and reset to targetRepMin.
- * - If sets are within [targetRepMin, targetRepMax), keep weight and suggest +1 rep.
- * - If reps fell below targetRepMin or avg RIR == 0 with missed reps, suggest holding or micro-deloading.
+ * Gym-aware and handles duration/bodyweight exercises cleanly.
  */
 export function computeOverloadRecommendation(
   exercise: Exercise | undefined,
@@ -67,7 +83,8 @@ export function computeOverloadRecommendation(
   unit: WeightUnit,
   targetRepMin = 8,
   targetRepMax = 12,
-  targetRir = 2
+  targetRir = 2,
+  gymId?: string | null
 ): OverloadRecommendation {
   if (!exercise) {
     return {
@@ -80,7 +97,31 @@ export function computeOverloadRecommendation(
     };
   }
 
-  const last = getLastExercisePerformance(exercise.id, workouts);
+  if (exercise.trackingType === 'duration') {
+    const last = getLastExercisePerformance(exercise.id, workouts, gymId);
+    if (!last) {
+      return {
+        status: 'baseline',
+        headline: `Target ${targetRepMin}–${targetRepMax}s holds`,
+        detail: 'Focus on crisp isometric bracing and steady breathing.',
+        suggestedWeight: null,
+        suggestedReps: targetRepMin,
+        lastSummary: null,
+      };
+    }
+    const maxSec = Math.max(...last.sets.map((s) => s.reps ?? s.durationSec ?? 0));
+    return {
+      status: 'add_reps',
+      headline: `Target ${Math.min(targetRepMax, maxSec + 2)}s holds`,
+      detail: `Last session hit ${maxSec}s. Build control smoothly up to ${targetRepMax}s.`,
+      suggestedWeight: null,
+      suggestedReps: Math.min(targetRepMax, maxSec + 2),
+      lastSummary: `Last: ${maxSec}s`,
+      fromOtherGym: last.fromOtherGym,
+    };
+  }
+
+  const last = getLastExercisePerformance(exercise.id, workouts, gymId);
   if (!last) {
     return {
       status: 'baseline',
@@ -93,7 +134,7 @@ export function computeOverloadRecommendation(
   }
 
   const workingSets = last.sets.filter(
-    (s) => SET_TYPE_META[s.type].countsAsWorking && (s.reps ?? 0) > 0
+    (s) => SET_TYPE_META[s.type].countsAsWorking && s.type !== 'drop' && (s.reps ?? 0) > 0
   );
 
   if (workingSets.length === 0) {
@@ -104,6 +145,7 @@ export function computeOverloadRecommendation(
       suggestedWeight: null,
       suggestedReps: targetRepMin,
       lastSummary: null,
+      fromOtherGym: last.fromOtherGym,
     };
   }
 
@@ -124,34 +166,36 @@ export function computeOverloadRecommendation(
       ? exercise.defaultIncrementLbs ?? 5
       : exercise.defaultIncrementKg ?? 2.5;
 
+  const gymPrefix = last.fromOtherGym ? `(${last.fromOtherGym}) ` : '';
+
   const lastSummary =
     exercise.trackingType === 'bodyweight_reps' && topWeight === 0
-      ? `Last: ${workingSets.length}×${avgReps} BW`
-      : `Last: ${topWeight} ${unit} × ${repsList.join(', ')}`;
+      ? `${gymPrefix}Last: ${workingSets.length}×${avgReps} BW`
+      : `${gymPrefix}Last: ${topWeight} ${unit} × ${repsList.join(', ')}`;
 
-  // Bodyweight without load
   if (exercise.trackingType === 'bodyweight_reps' && topWeight === 0) {
-    if (minReps >= targetRepMax) {
+    if (minReps >= targetRepMax && inc > 0) {
       return {
         status: 'increase_weight',
         headline: `Add +${inc} ${unit} load`,
-        detail: `You cleared ${targetRepMax} reps across all sets. Add weight or aim for ${maxReps + 1} reps.`,
+        detail: `${gymPrefix}You cleared ${targetRepMax} reps across all sets. Add weight or aim for ${maxReps + 1} reps.`,
         suggestedWeight: inc,
         suggestedReps: targetRepMin,
         lastSummary,
+        fromOtherGym: last.fromOtherGym,
       };
     }
     return {
       status: 'add_reps',
-      headline: `Chase ${maxReps + 1} reps`,
-      detail: `Build toward ${targetRepMax} reps per set before adding external weight.`,
+      headline: `Chase ${maxReps + 1} BW reps`,
+      detail: `${gymPrefix}Build toward ${targetRepMax} clean bodyweight reps per set.`,
       suggestedWeight: 0,
       suggestedReps: Math.min(targetRepMax, Math.ceil(avgReps) + 1),
       lastSummary,
+      fromOtherGym: last.fromOtherGym,
     };
   }
 
-  // Case 1: Cleared top of rep range across all working sets, OR hit strong reps with plenty in reserve
   const allClearedTop = minReps >= targetRepMax;
   const veryEasyRir = avgRir !== null && avgRir >= targetRir + 1.5 && minReps >= targetRepMin;
 
@@ -165,35 +209,40 @@ export function computeOverloadRecommendation(
     return {
       status: 'increase_weight',
       headline: `${actionVerb} ${unit} × ${targetRepMin}`,
-      detail: allClearedTop
-        ? `All working sets hit ${targetRepMax}+ reps last session — ready to overload (+${inc} ${unit}).`
-        : `Avg ${avgRir?.toFixed(1)} RIR showed extra strength in reserve — increase load.`,
+      detail: last.fromOtherGym
+        ? `Based on ${last.fromOtherGym} — adjust if this gym's machine feels different.`
+        : allClearedTop
+          ? `All working sets hit ${targetRepMax}+ reps last session — ready to overload (+${inc} ${unit}).`
+          : `Avg ${avgRir?.toFixed(1)} RIR showed extra strength in reserve — increase load.`,
       suggestedWeight: nextWeight,
       suggestedReps: targetRepMin,
       lastSummary,
+      fromOtherGym: last.fromOtherGym,
     };
   }
 
-  // Case 2: Missed floor of rep range -> hold load and stabilize
   if (minReps < targetRepMin && (avgRir === null || avgRir <= 1)) {
     return {
       status: 'hold_recover',
       headline: `Hold ${topWeight} ${unit} × ${targetRepMin}`,
-      detail: `Reps dipped under ${targetRepMin} at high effort. Match weight and lock in clean form.`,
+      detail: `${gymPrefix}Reps dipped under ${targetRepMin} at high effort. Match weight and lock in clean form.`,
       suggestedWeight: topWeight,
       suggestedReps: targetRepMin,
       lastSummary,
+      fromOtherGym: last.fromOtherGym,
     };
   }
 
-  // Case 3: Standard double progression -> keep weight, add +1 rep
   const nextRepGoal = Math.min(targetRepMax, Math.floor(avgReps) + 1);
   return {
     status: 'add_reps',
     headline: `${topWeight} ${unit} × ${nextRepGoal} reps`,
-    detail: `Keep ${topWeight} ${unit} and beat last session by +1 rep per set (range ${targetRepMin}–${targetRepMax}).`,
+    detail: last.fromOtherGym
+      ? `Based on ${last.fromOtherGym} — adjust load if this gym's stack/pulley differs.`
+      : `Keep ${topWeight} ${unit} and beat last session by +1 rep per set (range ${targetRepMin}–${targetRepMax}).`,
     suggestedWeight: topWeight,
     suggestedReps: nextRepGoal,
     lastSummary,
+    fromOtherGym: last.fromOtherGym,
   };
 }

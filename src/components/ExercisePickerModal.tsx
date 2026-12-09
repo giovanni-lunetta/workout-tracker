@@ -7,6 +7,7 @@ import { useStore } from '../store/useStore';
 interface ExercisePickerModalProps {
   title?: string;
   initialMuscle?: MuscleGroup | 'all';
+  recommendedIds?: string[];
   onSelect: (exercise: Exercise) => void;
   onClose: () => void;
 }
@@ -31,6 +32,7 @@ const MUSCLE_FILTER_LIST: (MuscleGroup | 'all')[] = [
 export function ExercisePickerModal({
   title = 'Add Exercise',
   initialMuscle = 'all',
+  recommendedIds = [],
   onSelect,
   onClose,
 }: ExercisePickerModalProps) {
@@ -50,6 +52,13 @@ export function ExercisePickerModal({
   const [customVideoUrl, setCustomVideoUrl] = useState('');
 
   const allExercises = getAllExercises();
+
+  const recommendedExercises = useMemo(() => {
+    if (recommendedIds.length === 0 || query.trim()) return [];
+    return recommendedIds
+      .map((id) => allExercises.find((e) => e.id === id))
+      .filter((e): e is Exercise => Boolean(e));
+  }, [allExercises, recommendedIds, query]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -234,6 +243,47 @@ export function ExercisePickerModal({
               </div>
 
               <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 16 }}>
+                {recommendedExercises.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--emerald)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 2 }}>
+                      Approved Joint-Safe Swaps
+                    </div>
+                    {recommendedExercises.map((ex) => (
+                      <button
+                        key={`rec_${ex.id}`}
+                        type="button"
+                        className="card-compact"
+                        style={{
+                          textAlign: 'left',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          borderColor: 'hsla(156, 76%, 46%, 0.35)',
+                          background: 'hsla(156, 40%, 10%, 0.35)',
+                        }}
+                        onClick={() => {
+                          onSelect(ex);
+                          onClose();
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text-primary)' }}>
+                            {ex.name}
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--emerald)', marginTop: 2 }}>
+                            Approved Swap · {EQUIPMENT_LABELS[ex.equipment]}
+                          </div>
+                        </div>
+                        <Plus size={18} color="var(--emerald)" style={{ flexShrink: 0 }} />
+                      </button>
+                    ))}
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: 6 }}>
+                      All Exercises
+                    </div>
+                  </>
+                )}
+
                 {filtered.map((ex) => (
                   <button
                     key={ex.id}

@@ -4,7 +4,7 @@ import {
   Download,
   ExternalLink,
   FileSpreadsheet,
-  PlayCircle,
+  MapPin,
   Plus,
   Search,
   Smartphone,
@@ -37,6 +37,8 @@ export function LibrarySettingsPage() {
   const bodyMetrics = useStore((s) => s.bodyMetrics);
   const exerciseNotes = useStore((s) => s.exerciseNotes);
   const exerciseVideoUrls = useStore((s) => s.exerciseVideoUrls);
+  const gyms = useStore((s) => s.gyms) ?? [];
+  const activeGymId = useStore((s) => s.activeGymId);
   const activeWorkout = useStore((s) => s.activeWorkout);
   const version = useStore((s) => s.version);
 
@@ -44,6 +46,9 @@ export function LibrarySettingsPage() {
   const duplicateExercise = useStore((s) => s.duplicateExercise);
   const deleteCustomExercise = useStore((s) => s.deleteCustomExercise);
   const setExerciseVideoUrl = useStore((s) => s.setExerciseVideoUrl);
+  const addGym = useStore((s) => s.addGym);
+  const deleteGym = useStore((s) => s.deleteGym);
+  const setActiveGym = useStore((s) => s.setActiveGym);
   const updateSettings = useStore((s) => s.updateSettings);
   const loadSampleData = useStore((s) => s.loadSampleData);
   const clearSampleData = useStore((s) => s.clearSampleData);
@@ -57,6 +62,7 @@ export function LibrarySettingsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [videoDraft, setVideoDraft] = useState('');
+  const [newGymName, setNewGymName] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -93,6 +99,8 @@ export function LibrarySettingsPage() {
       bodyMetrics,
       exerciseNotes,
       exerciseVideoUrls,
+      gyms,
+      activeGymId,
     });
     downloadTextFile(`tempo-backup-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json');
     setStatusMsg('Full JSON backup downloaded.');
@@ -280,8 +288,8 @@ export function LibrarySettingsPage() {
                         className="chip chip-cobalt"
                         style={{ textDecoration: 'none', padding: '5px 10px' }}
                       >
-                        <PlayCircle size={13} />
-                        {ex.videoLabel ?? 'Watch Form Video'}
+                        <Video size={13} />
+                        {ex.videoLabel ?? 'Form Video'}
                         <ExternalLink size={11} />
                       </a>
                     </div>
@@ -323,6 +331,65 @@ export function LibrarySettingsPage() {
               {statusMsg}
             </div>
           )}
+
+          {/* Gym Profiles (Multi-Gym Weight Tracking) */}
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, fontSize: 15 }}>
+              <MapPin size={16} color="var(--cobalt-bright)" /> Gym Locations
+            </div>
+            <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              Machines and cable stacks vary between gyms. Tagging your gym keeps previous weights & progression accurate per location.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {gyms.map((g) => (
+                <div
+                  key={g.id}
+                  className="card-compact"
+                  style={{
+                    background: 'var(--bg-input)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderColor: activeGymId === g.id ? 'hsla(221, 96%, 60%, 0.45)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    style={{ flex: 1, textAlign: 'left', fontWeight: 700, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 8 }}
+                    onClick={() => setActiveGym(g.id)}
+                  >
+                    <span>{g.name}</span>
+                    {activeGymId === g.id && <span className="chip chip-cobalt" style={{ padding: '1px 7px', fontSize: 10 }}>Default</span>}
+                  </button>
+                  {gyms.length > 1 && (
+                    <button type="button" className="btn-icon" style={{ width: 30, height: 30, minHeight: 30 }} onClick={() => deleteGym(g.id)} aria-label={`Delete ${g.name}`}>
+                      <Trash2 size={13} color="var(--danger)" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                className="input"
+                style={{ minHeight: 36, fontSize: 13, flex: 1 }}
+                placeholder="Add gym (e.g., Equinox, Hotel, Home)..."
+                value={newGymName}
+                onChange={(e) => setNewGymName(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!newGymName.trim()}
+                onClick={() => {
+                  addGym(newGymName);
+                  setNewGymName('');
+                }}
+              >
+                <Plus size={14} /> Add
+              </button>
+            </div>
+          </div>
 
           {/* Training Preferences */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

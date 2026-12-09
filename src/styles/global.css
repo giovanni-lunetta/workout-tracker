@@ -483,6 +483,10 @@ input[type='number'] {
   grid-template-columns: 30px minmax(64px, 1fr) 72px 62px 38px;
 }
 
+.set-grid-header.duration-only {
+  grid-template-columns: 30px minmax(72px, 1fr) 76px 38px;
+}
+
 .set-row {
   display: grid;
   grid-template-columns: 30px minmax(56px, 1fr) 60px 52px 40px 36px;
@@ -500,6 +504,10 @@ input[type='number'] {
 
 .set-row.no-rir {
   grid-template-columns: 30px minmax(64px, 1fr) 72px 62px 38px;
+}
+
+.set-row.duration-only {
+  grid-template-columns: 30px minmax(72px, 1fr) 76px 38px;
 }
 
 .set-row.completed {

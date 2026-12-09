@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Calculator,
   Check,
   ChevronDown,
   Flame,
+  Layers,
   Link2,
+  MapPin,
   MoreHorizontal,
-  PlayCircle,
   Plus,
   RefreshCw,
   StickyNote,
@@ -22,6 +24,7 @@ import { setScreenWakeLock } from '../adapters/wakeLock';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { PlateCalculatorModal } from '../components/PlateCalculatorModal';
 import { RestTimerDock } from '../components/RestTimerDock';
+import { SmartNumInput } from '../components/SmartNumInput';
 import { WarmupGeneratorModal } from '../components/WarmupGeneratorModal';
 import {
   computeOverloadRecommendation,
@@ -44,12 +47,17 @@ export function ActiveWorkoutPage() {
   const workouts = useStore((s) => s.workouts);
   const settings = useStore((s) => s.settings);
   const restTimer = useStore((s) => s.restTimer);
+  const supersetNextHint = useStore((s) => s.supersetNextHint);
+  const gyms = useStore((s) => s.gyms) ?? [];
   const customExercises = useStore((s) => s.customExercises);
   const exerciseVideoUrls = useStore((s) => s.exerciseVideoUrls);
   const getAllExercises = useStore((s) => s.getAllExercises);
 
   const setShowActiveWorkoutScreen = useStore((s) => s.setShowActiveWorkoutScreen);
   const updateActiveWorkoutName = useStore((s) => s.updateActiveWorkoutName);
+  const setActiveWorkoutGym = useStore((s) => s.setActiveWorkoutGym);
+  const addGym = useStore((s) => s.addGym);
+  const clearSupersetHint = useStore((s) => s.clearSupersetHint);
   const addExerciseToActive = useStore((s) => s.addExerciseToActive);
   const swapExerciseInActive = useStore((s) => s.swapExerciseInActive);
   const removeExerciseFromActive = useStore((s) => s.removeExerciseFromActive);
@@ -59,6 +67,7 @@ export function ActiveWorkoutPage() {
   const updateExerciseNote = useStore((s) => s.updateExerciseNote);
   const setExerciseVideoUrl = useStore((s) => s.setExerciseVideoUrl);
   const addSetToExercise = useStore((s) => s.addSetToExercise);
+  const addDropSetAfter = useStore((s) => s.addDropSetAfter);
   const insertWarmupSets = useStore((s) => s.insertWarmupSets);
   const updateSet = useStore((s) => s.updateSet);
   const toggleSetComplete = useStore((s) => s.toggleSetComplete);
@@ -75,6 +84,8 @@ export function ActiveWorkoutPage() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [openNoteIds, setOpenNoteIds] = useState<Record<string, boolean>>({});
   const [setTypePicker, setSetTypePicker] = useState<{ wexId: string; setId: string } | null>(null);
+  const [showGymDrawer, setShowGymDrawer] = useState(false);
+  const [newGymDraft, setNewGymDraft] = useState('');
   const [showFinishSheet, setShowFinishSheet] = useState(false);
   const [finishNotes, setFinishNotes] = useState('');
   const [updateTemplate, setUpdateTemplate] = useState(false);
@@ -102,16 +113,26 @@ export function ActiveWorkoutPage() {
   if (!activeWorkout) return null;
 
   const elapsedSec = Math.max(0, Math.floor((now - activeWorkout.startedAt) / 1000));
-  const showIntensity = settings.intensityMetric !== 'off';
+  const showIntensitySetting = settings.intensityMetric !== 'off';
   const barWeight = settings.unit === 'lbs' ? settings.barbellWeightLbs : settings.barbellWeightKg;
 
   const handleApplySuggestion = (wex: WorkoutExercise, weight: number | null, reps: number | null) => {
     wex.sets.forEach((s) => {
-      if (!s.completed && s.type !== 'warmup') {
+      if (!s.completed && s.type === 'normal') {
         updateSet(wex.id, s.id, {
           weight: weight !== null ? weight : s.weight,
           reps: reps !== null ? reps : s.reps,
         });
+      }
+    });
+  };
+
+  const handleApplyPlateWeight = (wexId: string, weight: number) => {
+    const wex = activeWorkout.exercises.find((e) => e.id === wexId);
+    if (!wex) return;
+    wex.sets.forEach((s) => {
+      if (!s.completed && s.type !== 'warmup') {
+        updateSet(wexId, s.id, { weight });
       }
     });
   };
@@ -173,22 +194,80 @@ export function ActiveWorkoutPage() {
 
       {/* Scrollable Exercise Cards */}
       <div className="workout-body">
-        <input
-          className="input"
-          value={activeWorkout.name}
-          onChange={(e) => updateActiveWorkoutName(e.target.value)}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            padding: '0 2px',
-            fontSize: 21,
-            fontWeight: 800,
-            letterSpacing: '-0.025em',
-            marginBottom: 14,
-            minHeight: 34,
-          }}
-          aria-label="Workout Name"
-        />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
+          <input
+            className="input"
+            value={activeWorkout.name}
+            onChange={(e) => updateActiveWorkoutName(e.target.value)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              padding: '0 2px',
+              fontSize: 21,
+              fontWeight: 800,
+              letterSpacing: '-0.025em',
+              minHeight: 32,
+              flex: 1,
+            }}
+            aria-label="Workout Name"
+          />
+          <button
+            type="button"
+            className="chip chip-cobalt"
+            style={{ padding: '5px 10px', flexShrink: 0 }}
+            onClick={() => setShowGymDrawer((v) => !v)}
+            title="Switch gym location"
+          >
+            <MapPin size={12} />
+            {activeWorkout.gymName ?? 'Main Gym'}
+          </button>
+        </div>
+
+        {/* Inline Gym Switcher Drawer */}
+        {showGymDrawer && (
+          <div className="card-compact" style={{ marginBottom: 14, background: 'var(--bg-card)' }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 8 }}>
+              Switch Gym (keeps machine weights & previous sets separate per gym)
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+              {gyms.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={`chip ${activeWorkout.gymId === g.id ? 'chip-cobalt' : ''}`}
+                  style={{ padding: '6px 10px' }}
+                  onClick={() => {
+                    setActiveWorkoutGym(g.id);
+                    setShowGymDrawer(false);
+                  }}
+                >
+                  <MapPin size={11} /> {g.name}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                className="input"
+                style={{ minHeight: 34, fontSize: 12.5, flex: 1 }}
+                placeholder="New gym name (e.g., Travel Gym)..."
+                value={newGymDraft}
+                onChange={(e) => setNewGymDraft(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!newGymDraft.trim()}
+                onClick={() => {
+                  addGym(newGymDraft);
+                  setNewGymDraft('');
+                  setShowGymDrawer(false);
+                }}
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        )}
 
         {activeWorkout.exercises.length === 0 ? (
           <div className="card empty-state" style={{ marginBottom: 16 }}>
@@ -206,20 +285,30 @@ export function ActiveWorkoutPage() {
         ) : (
           activeWorkout.exercises.map((wex, exIndex) => {
             const ex = exMap.get(wex.exerciseId);
-            const ghosts = getPreviousGhostsForExercise(wex.exerciseId, workouts);
+            const isDuration = ex?.trackingType === 'duration';
+            const isBodyweight = ex?.trackingType === 'bodyweight_reps';
+            const isAssisted = ex?.trackingType === 'assisted_bodyweight';
+
+            const ghosts = getPreviousGhostsForExercise(wex.exerciseId, workouts, activeWorkout.gymId);
             const overload = computeOverloadRecommendation(
               ex,
               workouts,
               activeWorkout.unit,
               wex.targetRepMin ?? 8,
               wex.targetRepMax ?? 12,
-              wex.targetRir ?? 2
+              wex.targetRir ?? 2,
+              activeWorkout.gymId
             );
             const prevEx = activeWorkout.exercises[exIndex - 1];
             const nextEx = activeWorkout.exercises[exIndex + 1];
             const isLinkedNext = !!wex.supersetGroupId && nextEx?.supersetGroupId === wex.supersetGroupId;
-            const isInSuperset = !!wex.supersetGroupId && (isLinkedNext || prevEx?.supersetGroupId === wex.supersetGroupId);
+            const isLinkedPrev = !!wex.supersetGroupId && prevEx?.supersetGroupId === wex.supersetGroupId;
+            const isInSuperset = isLinkedNext || isLinkedPrev;
             const noteVisible = openNoteIds[wex.id] || Boolean(wex.notes);
+
+            // Timed exercises never show RIR or Weight columns
+            const showIntensity = showIntensitySetting && !isDuration;
+            const gridClass = isDuration ? 'duration-only' : showIntensity ? '' : 'no-rir';
 
             let workingNum = 0;
 
@@ -238,13 +327,18 @@ export function ActiveWorkoutPage() {
                       </h3>
                       {isInSuperset && (
                         <span className="chip" style={{ background: 'var(--cyan-dim)', color: 'var(--cyan)', borderColor: 'transparent', padding: '1px 7px', fontSize: 10 }}>
-                          Superset
+                          {isLinkedNext ? 'Superset A · No rest after' : `Superset B · Rest ${wex.restSeconds}s`}
                         </span>
                       )}
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                      {ex ? `${MUSCLE_LABELS[ex.primaryMuscle]} · ${EQUIPMENT_LABELS[ex.equipment]}` : 'Custom'} · Rest{' '}
-                      <span className="mono">{wex.restSeconds}s</span>
+                      {ex ? `${MUSCLE_LABELS[ex.primaryMuscle]} · ${EQUIPMENT_LABELS[ex.equipment]}` : 'Custom'}
+                      {!isLinkedNext && (
+                        <>
+                          {' · Rest '}
+                          <span className="mono">{wex.restSeconds}s</span>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -264,9 +358,9 @@ export function ActiveWorkoutPage() {
                           color: 'var(--cobalt-bright)',
                         }}
                         aria-label={`Watch form video for ${ex.name}`}
-                        title={ex.videoLabel ?? 'Watch Form Video'}
+                        title={ex.videoLabel ?? 'Form Video'}
                       >
-                        <PlayCircle size={15} />
+                        <Video size={14} />
                       </a>
                     )}
                     <button
@@ -316,32 +410,36 @@ export function ActiveWorkoutPage() {
                       >
                         <RefreshCw size={13} /> Swap Lift
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const firstWeight = wex.sets.find((s) => s.weight)?.weight ?? (activeWorkout.unit === 'lbs' ? 185 : 80);
-                          setWarmupTarget({
-                            wexId: wex.id,
-                            name: ex?.name ?? 'Exercise',
-                            weight: firstWeight,
-                          });
-                          setOpenMenuId(null);
-                        }}
-                      >
-                        <Flame size={13} /> Warm-Up Ramp
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          const firstWeight = wex.sets.find((s) => s.weight)?.weight ?? (activeWorkout.unit === 'lbs' ? 135 : 60);
-                          setPlateCalcTarget({ weight: firstWeight, wexId: wex.id });
-                          setOpenMenuId(null);
-                        }}
-                      >
-                        <Calculator size={13} /> Plates
-                      </button>
+                      {!isDuration && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              const firstWeight = wex.sets.find((s) => s.weight)?.weight ?? (activeWorkout.unit === 'lbs' ? 185 : 80);
+                              setWarmupTarget({
+                                wexId: wex.id,
+                                name: ex?.name ?? 'Exercise',
+                                weight: firstWeight,
+                              });
+                              setOpenMenuId(null);
+                            }}
+                          >
+                            <Flame size={13} /> Warm-Up Ramp
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              const firstWeight = wex.sets.find((s) => s.weight)?.weight ?? (activeWorkout.unit === 'lbs' ? 135 : 60);
+                              setPlateCalcTarget({ weight: firstWeight, wexId: wex.id });
+                              setOpenMenuId(null);
+                            }}
+                          >
+                            <Calculator size={13} /> Plates
+                          </button>
+                        </>
+                      )}
                       {exIndex < activeWorkout.exercises.length - 1 && (
                         <button
                           type="button"
@@ -379,8 +477,9 @@ export function ActiveWorkoutPage() {
                           removeExerciseFromActive(wex.id);
                           setOpenMenuId(null);
                         }}
+                        title="Removes from this session only (keeps routine template intact)"
                       >
-                        <Trash2 size={13} /> Remove
+                        <Trash2 size={13} /> Skip Today
                       </button>
                     </div>
 
@@ -430,7 +529,7 @@ export function ActiveWorkoutPage() {
                       <div style={{ fontSize: 11, opacity: 0.85, lineHeight: 1.3 }}>{overload.detail}</div>
                     </div>
                   </div>
-                  {overload.suggestedWeight !== null && (
+                  {(overload.suggestedWeight !== null || isDuration) && overload.suggestedReps !== null && (
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -456,18 +555,22 @@ export function ActiveWorkoutPage() {
                   <input
                     className="input"
                     style={{ minHeight: 34, fontSize: 12.5, marginBottom: 10 }}
-                    placeholder="Pinned note (seat height, grip, cue)..."
+                    placeholder="Pinned note (seat height, Smith bar weight, cue)..."
                     value={wex.notes ?? ''}
                     onChange={(e) => updateExerciseNote(wex.id, wex.exerciseId, e.target.value)}
                   />
                 )}
 
                 {/* Set Grid Header */}
-                <div className={`set-grid-header ${showIntensity ? '' : 'no-rir'}`}>
+                <div className={`set-grid-header ${gridClass}`}>
                   <span>Set</span>
                   <span>Previous</span>
-                  <span>{ex?.trackingType === 'assisted_bodyweight' ? `-Assist` : activeWorkout.unit.toUpperCase()}</span>
-                  <span>{ex?.trackingType === 'duration' ? 'SEC' : 'REPS'}</span>
+                  {!isDuration && (
+                    <span>
+                      {isAssisted ? '-Assist' : isBodyweight ? `+${activeWorkout.unit.toUpperCase()}` : activeWorkout.unit.toUpperCase()}
+                    </span>
+                  )}
+                  <span>{isDuration ? 'SEC' : 'REPS'}</span>
                   {showIntensity && <span>{settings.intensityMetric.toUpperCase()}</span>}
                   <span>✓</span>
                 </div>
@@ -475,20 +578,31 @@ export function ActiveWorkoutPage() {
                 {/* Set Rows */}
                 {wex.sets.map((set, sIdx) => {
                   const meta = SET_TYPE_META[set.type];
-                  if (meta.countsAsWorking) workingNum += 1;
+                  if (meta.countsAsWorking && set.type !== 'drop') workingNum += 1;
                   const badgeText = meta.badge || String(workingNum);
                   const ghost = ghosts[sIdx];
                   const ghostLabel =
                     ghost && (ghost.weight !== null || ghost.reps !== null)
-                      ? `${ghost.weight ?? 0}×${ghost.reps ?? 0}`
+                      ? isDuration
+                        ? `${ghost.reps ?? ghost.durationSec ?? 0}s`
+                        : isBodyweight && (!ghost.weight || ghost.weight === 0)
+                          ? `BW×${ghost.reps ?? 0}`
+                          : `${ghost.weight ?? 0}×${ghost.reps ?? 0}`
                       : '—';
 
                   const isTypeOpen =
                     setTypePicker?.wexId === wex.id && setTypePicker?.setId === set.id;
 
+                  // Hide RIR input for Warm-up, Drop, and Failure sets (clean dash instead)
+                  const showRowIntensityInput =
+                    showIntensity && set.type !== 'warmup' && set.type !== 'drop' && set.type !== 'failure';
+
                   return (
                     <div key={set.id}>
-                      <div className={`set-row ${showIntensity ? '' : 'no-rir'} ${set.completed ? 'completed' : ''}`}>
+                      <div
+                        className={`set-row ${gridClass} ${set.completed ? 'completed' : ''}`}
+                        style={set.type === 'drop' ? { borderLeft: '2px solid var(--cyan)', paddingLeft: 4 } : undefined}
+                      >
                         <button
                           type="button"
                           className="set-badge-btn"
@@ -496,7 +610,7 @@ export function ActiveWorkoutPage() {
                           onClick={() =>
                             setSetTypePicker(isTypeOpen ? null : { wexId: wex.id, setId: set.id })
                           }
-                          title="Tap to change set type or delete"
+                          title="Tap to change set type, add drop set, or delete"
                         >
                           {badgeText}
                         </button>
@@ -507,7 +621,7 @@ export function ActiveWorkoutPage() {
                           onClick={() => {
                             if (ghost) {
                               updateSet(wex.id, set.id, {
-                                weight: ghost.weight ?? set.weight,
+                                weight: isDuration ? null : ghost.weight ?? set.weight,
                                 reps: ghost.reps ?? set.reps,
                               });
                             }
@@ -517,63 +631,58 @@ export function ActiveWorkoutPage() {
                           {ghostLabel}
                         </button>
 
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          className="set-cell-input"
-                          placeholder={ghost?.weight !== null && ghost?.weight !== undefined ? String(ghost.weight) : '0'}
-                          value={set.weight ?? ''}
-                          onChange={(e) =>
-                            updateSet(wex.id, set.id, {
-                              weight: e.target.value === '' ? null : Number(e.target.value),
-                            })
-                          }
-                          aria-label={`Set ${sIdx + 1} weight`}
-                        />
-
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          className="set-cell-input"
-                          placeholder={ghost?.reps !== null && ghost?.reps !== undefined ? String(ghost.reps) : '0'}
-                          value={set.reps ?? ''}
-                          onChange={(e) =>
-                            updateSet(wex.id, set.id, {
-                              reps: e.target.value === '' ? null : Number(e.target.value),
-                            })
-                          }
-                          aria-label={`Set ${sIdx + 1} reps`}
-                        />
-
-                        {showIntensity && (
-                          <input
-                            type="number"
-                            inputMode="decimal"
-                            className="set-cell-input"
-                            style={{ fontSize: 13 }}
-                            placeholder={settings.intensityMetric === 'rir' ? '2' : '8'}
-                            value={
-                              settings.intensityMetric === 'rir'
-                                ? set.rir ?? ''
-                                : set.rpe ?? ''
+                        {!isDuration && (
+                          <SmartNumInput
+                            value={set.weight}
+                            decimal
+                            placeholder={
+                              isBodyweight
+                                ? 'BW'
+                                : ghost?.weight !== null && ghost?.weight !== undefined
+                                  ? String(ghost.weight)
+                                  : '0'
                             }
-                            onChange={(e) => {
-                              const val = e.target.value === '' ? null : Number(e.target.value);
-                              if (settings.intensityMetric === 'rir') {
-                                updateSet(wex.id, set.id, {
-                                  rir: val,
-                                  rpe: val !== null ? Math.max(5, Math.min(10, 10 - val)) : null,
-                                });
-                              } else {
-                                updateSet(wex.id, set.id, {
-                                  rpe: val,
-                                  rir: val !== null ? Math.max(0, 10 - val) : null,
-                                });
-                              }
-                            }}
-                            aria-label={`Set ${sIdx + 1} ${settings.intensityMetric}`}
+                            ariaLabel={`Set ${sIdx + 1} weight`}
+                            onCommit={(val) => updateSet(wex.id, set.id, { weight: val })}
                           />
                         )}
+
+                        <SmartNumInput
+                          value={set.reps}
+                          placeholder={
+                            ghost?.reps !== null && ghost?.reps !== undefined ? String(ghost.reps) : '0'
+                          }
+                          ariaLabel={`Set ${sIdx + 1} ${isDuration ? 'seconds' : 'reps'}`}
+                          onCommit={(val) => updateSet(wex.id, set.id, { reps: val })}
+                        />
+
+                        {showIntensity &&
+                          (showRowIntensityInput ? (
+                            <SmartNumInput
+                              value={settings.intensityMetric === 'rir' ? set.rir : set.rpe}
+                              decimal
+                              style={{ fontSize: 13 }}
+                              placeholder={settings.intensityMetric === 'rir' ? '2' : '8'}
+                              ariaLabel={`Set ${sIdx + 1} ${settings.intensityMetric}`}
+                              onCommit={(val) => {
+                                if (settings.intensityMetric === 'rir') {
+                                  updateSet(wex.id, set.id, {
+                                    rir: val,
+                                    rpe: val !== null ? Math.max(5, Math.min(10, 10 - val)) : null,
+                                  });
+                                } else {
+                                  updateSet(wex.id, set.id, {
+                                    rpe: val,
+                                    rir: val !== null ? Math.max(0, 10 - val) : null,
+                                  });
+                                }
+                              }}
+                            />
+                          ) : (
+                            <span className="mono" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                              —
+                            </span>
+                          ))}
 
                         <button
                           type="button"
@@ -585,14 +694,14 @@ export function ActiveWorkoutPage() {
                         </button>
                       </div>
 
-                      {/* Inline Set Type Selector Popover */}
+                      {/* Inline Set Type Selector & Drop Set Helper Popover */}
                       {isTypeOpen && (
                         <div
                           style={{
                             display: 'flex',
                             flexWrap: 'wrap',
                             gap: 5,
-                            padding: '6px 6px 8px',
+                            padding: '7px 7px 8px',
                             marginBottom: 6,
                             background: 'var(--bg-input)',
                             borderRadius: 10,
@@ -606,7 +715,10 @@ export function ActiveWorkoutPage() {
                               className={`chip ${set.type === st ? 'chip-cobalt' : ''}`}
                               style={{ padding: '4px 9px', fontSize: 11 }}
                               onClick={() => {
-                                updateSet(wex.id, set.id, { type: st });
+                                updateSet(wex.id, set.id, {
+                                  type: st,
+                                  rir: st === 'warmup' || st === 'drop' || st === 'failure' ? null : set.rir,
+                                });
                                 setSetTypePicker(null);
                               }}
                             >
@@ -614,6 +726,25 @@ export function ActiveWorkoutPage() {
                               {SET_TYPE_META[st].label}
                             </button>
                           ))}
+                          {!isDuration && (
+                            <button
+                              type="button"
+                              className="chip"
+                              style={{
+                                background: 'var(--cyan-dim)',
+                                color: 'var(--cyan)',
+                                borderColor: 'transparent',
+                                padding: '4px 9px',
+                                fontSize: 11,
+                              }}
+                              onClick={() => {
+                                addDropSetAfter(wex.id, set.id);
+                                setSetTypePicker(null);
+                              }}
+                            >
+                              <Layers size={11} /> + Drop Below
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="chip chip-danger"
@@ -631,14 +762,26 @@ export function ActiveWorkoutPage() {
                   );
                 })}
 
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm btn-block"
-                  style={{ marginTop: 8 }}
-                  onClick={() => addSetToExercise(wex.id)}
-                >
-                  <Plus size={14} /> Add Set
-                </button>
+                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ flex: 2 }}
+                    onClick={() => addSetToExercise(wex.id, 'normal')}
+                  >
+                    <Plus size={14} /> Add Set
+                  </button>
+                  {!isDuration && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ flex: 1, color: 'var(--amber)' }}
+                      onClick={() => addSetToExercise(wex.id, 'warmup')}
+                    >
+                      <Flame size={13} /> + Warm-Up
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })
@@ -681,6 +824,52 @@ export function ActiveWorkoutPage() {
         </div>
       </div>
 
+      {/* Superset Next Cue Dock (shown after Exercise A instead of interrupting with a rest timer) */}
+      {!restTimer.active && supersetNextHint && (
+        <div
+          className="rest-dock"
+          style={{
+            borderColor: 'hsla(192, 92%, 52%, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 9,
+                background: 'var(--cyan-dim)',
+                color: 'var(--cyan)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <ArrowRight size={17} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 11, color: 'var(--cyan)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Superset · Move Immediately
+              </div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                Next: {supersetNextHint.nextExerciseName}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                Rest {supersetNextHint.restAfterSec}s starts after you check off Exercise B
+              </div>
+            </div>
+          </div>
+          <button type="button" className="btn-icon" onClick={clearSupersetHint} aria-label="Dismiss hint">
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {/* Floating Rest Timer Dock */}
       <RestTimerDock />
 
@@ -697,6 +886,7 @@ export function ActiveWorkoutPage() {
         <ExercisePickerModal
           title="Swap Exercise"
           initialMuscle={exMap.get(swapTarget.exerciseId)?.primaryMuscle ?? 'all'}
+          recommendedIds={exMap.get(swapTarget.exerciseId)?.approvedSwaps ?? []}
           onSelect={(ex) => swapExerciseInActive(swapTarget.id, ex.id)}
           onClose={() => setSwapTarget(null)}
         />
@@ -707,6 +897,11 @@ export function ActiveWorkoutPage() {
           initialWeight={plateCalcTarget.weight}
           unit={activeWorkout.unit}
           defaultBarWeight={barWeight}
+          onApplyWeight={
+            plateCalcTarget.wexId
+              ? (w) => handleApplyPlateWeight(plateCalcTarget.wexId!, w)
+              : undefined
+          }
           onClose={() => setPlateCalcTarget(null)}
         />
       )}
@@ -774,7 +969,7 @@ export function ActiveWorkoutPage() {
                 <textarea
                   id="session-notes-input"
                   className="textarea"
-                  placeholder="Energy, pump, sleep, joint feel..."
+                  placeholder="Energy, pump, machine notes, joint feel..."
                   value={finishNotes}
                   onChange={(e) => setFinishNotes(e.target.value)}
                 />
@@ -797,7 +992,7 @@ export function ActiveWorkoutPage() {
                     onChange={(e) => setUpdateTemplate(e.target.checked)}
                     style={{ width: 18, height: 18, accentColor: 'var(--cobalt)' }}
                   />
-                  <span>Save exercise & set count changes back to routine template</span>
+                  <span>Update routine template with today's exercise changes (leave unchecked to keep template unchanged)</span>
                 </label>
               )}
 

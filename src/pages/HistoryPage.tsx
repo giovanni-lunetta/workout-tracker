@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Dumbbell, Trash2, Trophy } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Clock, Dumbbell, MapPin, RotateCcw, Trash2, Trophy } from 'lucide-react';
 import { formatDateKey } from '../core/analytics';
 import { SET_TYPE_META } from '../core/types';
+import type { WorkoutSession } from '../core/types';
 import { useStore } from '../store/useStore';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -10,6 +11,7 @@ export function HistoryPage() {
   const workouts = useStore((s) => s.workouts);
   const getAllExercises = useStore((s) => s.getAllExercises);
   const deleteWorkout = useStore((s) => s.deleteWorkout);
+  const restoreWorkout = useStore((s) => s.restoreWorkout);
   const loadSampleData = useStore((s) => s.loadSampleData);
 
   const today = new Date();
@@ -17,6 +19,15 @@ export function HistoryPage() {
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [recentlyDeleted, setRecentlyDeleted] = useState<WorkoutSession | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   const exMap = useMemo(() => new Map(getAllExercises().map((e) => [e.id, e])), [getAllExercises]);
 
@@ -31,7 +42,7 @@ export function HistoryPage() {
   const monthDays = useMemo(() => {
     const first = new Date(viewYear, viewMonth, 1);
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const startOffset = (first.getDay() + 6) % 7; // Monday = 0
+    const startOffset = (first.getDay() + 6) % 7;
     const cells: ({ day: number; key: string } | null)[] = Array(startOffset).fill(null);
     for (let d = 1; d <= daysInMonth; d++) {
       const key = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -61,6 +72,23 @@ export function HistoryPage() {
     setViewMonth(next.getMonth());
   };
 
+  const handleConfirmDelete = (workoutId: string) => {
+    const deleted = deleteWorkout(workoutId);
+    setConfirmDeleteId(null);
+    if (deleted) {
+      setRecentlyDeleted(deleted);
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = setTimeout(() => setRecentlyDeleted(null), 8000);
+    }
+  };
+
+  const handleUndoDelete = () => {
+    if (!recentlyDeleted) return;
+    restoreWorkout(recentlyDeleted);
+    setRecentlyDeleted(null);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+  };
+
   return (
     <div>
       <header className="page-header">
@@ -74,6 +102,29 @@ export function HistoryPage() {
           </button>
         )}
       </header>
+
+      {/* Undo Delete Banner */}
+      {recentlyDeleted && (
+        <div
+          className="card-compact"
+          style={{
+            marginBottom: 14,
+            background: '#0b1324',
+            borderColor: 'hsla(221, 96%, 60%, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>
+            Deleted <strong>{recentlyDeleted.name}</strong>
+          </span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleUndoDelete}>
+            <RotateCcw size={13} /> Undo
+          </button>
+        </div>
+      )}
 
       {/* Interactive Calendar */}
       <div className="card" style={{ marginBottom: 16 }}>
@@ -163,12 +214,22 @@ export function HistoryPage() {
                 <button
                   type="button"
                   style={{ width: '100%', textAlign: 'left' }}
-                  onClick={() => setExpandedId(isOpen ? null : w.id)}
+                  onClick={() => {
+                    setExpandedId(isOpen ? null : w.id);
+                    setConfirmDeleteId(null);
+                  }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <div>
                       <div style={{ fontWeight: 800, fontSize: 15.5, color: 'var(--text-primary)' }}>{w.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{dateLabel}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span>{dateLabel}</span>
+                        {w.gymName && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--cobalt-bright)' }}>
+                            <MapPin size={11} /> {w.gymName}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {w.prCount > 0 && (
                       <span className="chip chip-amber mono" style={{ padding: '2px 8px', fontSize: 11 }}>
@@ -199,6 +260,8 @@ export function HistoryPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       {w.exercises.map((ex) => {
                         const meta = exMap.get(ex.exerciseId);
+                        const isDuration = meta?.trackingType === 'duration';
+                        const isBw = meta?.trackingType === 'bodyweight_reps';
                         return (
                           <div key={ex.id}>
                             <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--cobalt-bright)', marginBottom: 4 }}>
@@ -223,9 +286,15 @@ export function HistoryPage() {
                                   <span>
                                     {SET_TYPE_META[s.type].badge || idx + 1}.{' '}
                                     <strong style={{ color: 'var(--text-primary)' }}>
-                                      {s.weight ?? 0} {w.unit} × {s.reps ?? 0}
+                                      {isDuration
+                                        ? `${s.reps ?? s.durationSec ?? 0}s hold`
+                                        : isBw && (!s.weight || s.weight === 0)
+                                          ? `BW × ${s.reps ?? 0}`
+                                          : `${isBw ? '+' : ''}${s.weight ?? 0} ${w.unit} × ${s.reps ?? 0}`}
                                     </strong>
-                                    {s.rir !== null && s.rir !== undefined ? ` · ${s.rir} RIR` : ''}
+                                    {s.type === 'normal' && !isDuration && s.rir !== null && s.rir !== undefined
+                                      ? ` · ${s.rir} RIR`
+                                      : ''}
                                   </span>
                                   {(s.isPrWeight || s.isPr1RM) && (
                                     <span style={{ color: 'var(--amber)', fontSize: 10.5, fontWeight: 700 }}>
@@ -240,14 +309,34 @@ export function HistoryPage() {
                       })}
                     </div>
 
-                    <button
-                      type="button"
-                      className="btn btn-danger-soft btn-sm"
-                      style={{ marginTop: 14 }}
-                      onClick={() => deleteWorkout(w.id)}
-                    >
-                      <Trash2 size={13} /> Delete Session
-                    </button>
+                    <div style={{ marginTop: 14, display: 'flex', gap: 8, alignItems: 'center' }}>
+                      {confirmDeleteId === w.id ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger-soft btn-sm"
+                            onClick={() => handleConfirmDelete(w.id)}
+                          >
+                            <Trash2 size={13} /> Confirm Delete
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-danger-soft btn-sm"
+                          onClick={() => setConfirmDeleteId(w.id)}
+                        >
+                          <Trash2 size={13} /> Delete Session
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

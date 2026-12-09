@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Clock, Play, PlayCircle, X } from 'lucide-react';
+import { Clock, Play, Video, X } from 'lucide-react';
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../core/types';
 import type { RoutineTemplate, WorkoutSplit } from '../core/types';
 import { useStore } from '../store/useStore';
@@ -83,9 +83,11 @@ export function RoutinePreviewModal({
                 (prev?.supersetGroupId === item.supersetGroupId || next?.supersetGroupId === item.supersetGroupId);
 
               const repLabel =
-                item.targetRepMin === item.targetRepMax
-                  ? `${item.targetRepMin} reps`
-                  : `${item.targetRepMin}–${item.targetRepMax} reps`;
+                ex?.trackingType === 'duration'
+                  ? `${item.targetRepMin}–${item.targetRepMax}s`
+                  : item.targetRepMin === item.targetRepMax
+                    ? `${item.targetRepMin} reps`
+                    : `${item.targetRepMin}–${item.targetRepMax} reps`;
 
               return (
                 <div
@@ -139,20 +141,18 @@ export function RoutinePreviewModal({
                         href={ex.videoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="btn-icon"
+                        className="chip chip-cobalt"
                         style={{
-                          width: 32,
-                          height: 32,
-                          minHeight: 32,
-                          background: 'var(--cobalt-dim)',
-                          borderColor: 'hsla(221, 96%, 56%, 0.35)',
-                          color: 'var(--cobalt-bright)',
+                          textDecoration: 'none',
+                          padding: '4px 8px',
+                          fontSize: 11,
                           flexShrink: 0,
                         }}
-                        aria-label={`Watch video for ${ex.name}`}
+                        aria-label={`Watch form video for ${ex.name}`}
                         title={ex.videoLabel ?? 'Watch Form Video'}
                       >
-                        <PlayCircle size={15} />
+                        <Video size={12} />
+                        Video
                       </a>
                     )}
                   </div>
