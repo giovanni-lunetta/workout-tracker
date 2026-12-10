@@ -388,31 +388,31 @@ export function TodayPage() {
                   All Analytics <ChevronRight size={13} />
                 </button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="ios-group">
                 {topPRs.map((pr) => (
                   <button
                     key={pr.exerciseId}
                     type="button"
-                    className="card-compact"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, textAlign: 'left' }}
+                    className="ios-row"
+                    style={{ width: '100%', textAlign: 'left' }}
                     onClick={() => setActiveTab('progress')}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
                       <Trophy size={16} color="var(--amber)" style={{ flexShrink: 0 }} />
                       <div style={{ minWidth: 0 }}>
-                        <div className="clamp-2" style={{ fontWeight: 700, fontSize: 13.5, lineHeight: 1.3 }}>
+                        <div className="clamp-2" style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.3 }}>
                           {pr.exerciseName}
                         </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 1 }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>
                           Best set: <span className="mono">{pr.best1RMWeight} {settings.unit} × {pr.best1RMReps}</span>
                         </div>
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div className="mono" style={{ fontWeight: 700, fontSize: 15, color: 'var(--cobalt-bright)' }}>
+                      <div className="mono" style={{ fontWeight: 700, fontSize: 15.5, color: 'var(--cobalt-bright)' }}>
                         {Math.round(pr.best1RM)} {settings.unit}
                       </div>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>EST 1RM</div>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>EST 1RM</div>
                     </div>
                   </button>
                 ))}

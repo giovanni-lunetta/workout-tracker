@@ -15,7 +15,8 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.42;
+  letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: none;
@@ -59,7 +60,7 @@ input[type='number'] {
   -moz-appearance: textfield;
 }
 
-/* Mobile-First App Shell (Full-bleed on phones, sleek centered mobile frame on desktop) */
+/* Mobile-First App Shell */
 .app-viewport {
   min-height: 100dvh;
   width: 100%;
@@ -76,7 +77,7 @@ input[type='number'] {
   position: relative;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 0 0 1px var(--border-subtle), 0 24px 80px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 0 0.5px var(--border-subtle), 0 24px 80px rgba(0, 0, 0, 0.9);
 }
 
 @media (max-width: 480px) {
@@ -88,7 +89,7 @@ input[type='number'] {
 
 .page-scroll {
   flex: 1;
-  padding: calc(16px + var(--safe-top)) 16px calc(var(--nav-height) + 32px + var(--safe-bottom));
+  padding: calc(18px + var(--safe-top)) 16px calc(var(--nav-height) + 34px + var(--safe-bottom));
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -97,7 +98,7 @@ input[type='number'] {
 .page-scroll::-webkit-scrollbar,
 .workout-body::-webkit-scrollbar,
 .modal-body::-webkit-scrollbar {
-  width: 4px;
+  width: 3px;
 }
 
 .page-scroll::-webkit-scrollbar-track,
@@ -127,9 +128,10 @@ input[type='number'] {
 }
 
 .page-scroll.has-active-bar {
-  padding-bottom: calc(var(--nav-height) + 92px + var(--safe-bottom));
+  padding-bottom: calc(var(--nav-height) + 94px + var(--safe-bottom));
 }
 
+/* Apple Large Title Header */
 .page-header {
   display: flex;
   align-items: center;
@@ -140,9 +142,10 @@ input[type='number'] {
 
 .page-title {
   margin: 0;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
   color: var(--text-primary);
 }
 
@@ -150,30 +153,31 @@ input[type='number'] {
   margin: 2px 0 0;
   font-size: 13px;
   color: var(--text-secondary);
+  letter-spacing: -0.005em;
 }
 
-/* Typography utilities */
+/* Typography Utilities */
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .section-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin: 20px 0 10px;
+  margin: 22px 4px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-/* Cards & Surfaces */
+/* Apple Grouped Surfaces (Flat Matte Dark OLED + Subtle Specular Highlight) */
 .card {
-  background: linear-gradient(180deg, #0e1015 0%, #090a0d 100%);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  border: 0.5px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 16px;
   box-shadow: var(--shadow-card);
@@ -181,72 +185,96 @@ input[type='number'] {
 
 .card-compact {
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  border: 0.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 12px 14px;
+  box-shadow: var(--shadow-card);
 }
 
-.hero-card {
-  background: linear-gradient(155deg, #0b1120 0%, #06070a 65%, #050507 100%);
-  border: 1px solid hsla(221, 96%, 60%, 0.28);
-  border-radius: var(--radius-xl);
-  padding: 20px;
+/* Apple Inset Grouped List */
+.ios-group {
+  background: var(--bg-card);
+  border: 0.5px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
   box-shadow: var(--shadow-card);
+}
+
+.ios-row {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  position: relative;
+}
+
+.ios-row + .ios-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--border-subtle);
+}
+
+/* Hero Card (Clean Apple Fitness Dark Card with Subtle Cobalt Ambient Top Wash) */
+.hero-card {
+  background: linear-gradient(180deg, #101726 0%, #0d0f14 56%, #0b0c0f 100%);
+  border: 0.5px solid rgba(77, 163, 255, 0.24);
+  border-radius: var(--radius-xl);
+  padding: 18px;
+  box-shadow: inset 0 0.5px 0 rgba(120, 180, 255, 0.16);
   position: relative;
   overflow: hidden;
 }
 
-.hero-card::after {
-  content: '';
-  position: absolute;
-  top: -55px;
-  right: -45px;
-  width: 180px;
-  height: 180px;
-  background: radial-gradient(circle, hsla(221, 96%, 56%, 0.22) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-/* Buttons */
+/* Apple Tactile Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 16px;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
   border-radius: var(--radius-md);
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: transform 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.14s var(--ease-spring), background-color 0.15s ease, opacity 0.15s ease;
   user-select: none;
 }
 
 .btn:active {
-  transform: scale(0.97);
+  transform: scale(0.975);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, var(--cobalt-bright) 0%, var(--cobalt) 100%);
+  background: var(--cobalt);
   color: #ffffff;
-  box-shadow: var(--shadow-cobalt);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
 }
 
 .btn-primary:hover {
-  filter: brightness(1.06);
+  filter: brightness(1.07);
 }
 
 .btn-secondary {
-  background: #111319;
+  background: var(--bg-fill);
   color: var(--text-primary);
-  border: 1px solid var(--border-medium);
+  border: 0.5px solid rgba(255, 255, 255, 0.06);
 }
 
 .btn-secondary:hover {
-  background: #181b24;
+  background: rgba(120, 120, 128, 0.3);
 }
 
 .btn-ghost {
@@ -256,12 +284,13 @@ input[type='number'] {
 
 .btn-ghost:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .btn-emerald {
   background: var(--emerald);
-  color: #04130c;
+  color: #001a08;
+  font-weight: 700;
 }
 
 .btn-danger-soft {
@@ -269,31 +298,45 @@ input[type='number'] {
   color: var(--danger);
 }
 
+.btn-danger-ghost {
+  background: transparent;
+  color: var(--danger);
+  opacity: 0.85;
+}
+
+.btn-danger-ghost:hover {
+  opacity: 1;
+  background: var(--danger-dim);
+}
+
 .btn-sm {
   min-height: 34px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   border-radius: var(--radius-sm);
 }
 
 .btn-icon {
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
   padding: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #0f1117;
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-fill-secondary);
   color: var(--text-secondary);
-  transition: all 0.15s ease;
+  transition: transform 0.14s var(--ease-spring), background-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-icon:hover {
   color: var(--text-primary);
-  background: #171a23;
+  background: var(--bg-fill);
+}
+
+.btn-icon:active {
+  transform: scale(0.92);
 }
 
 .btn-block {
@@ -307,80 +350,77 @@ input[type='number'] {
   gap: 5px;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
-  background: #111319;
+  background: var(--bg-fill-secondary);
   color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
   white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .chip-cobalt {
   background: var(--cobalt-dim);
   color: var(--cobalt-bright);
-  border-color: hsla(221, 92%, 56%, 0.28);
 }
 
 .chip-emerald {
   background: var(--emerald-dim);
   color: var(--emerald);
-  border-color: hsla(156, 74%, 46%, 0.25);
 }
 
 .chip-amber {
   background: var(--amber-dim);
   color: var(--amber);
-  border-color: hsla(38, 95%, 56%, 0.25);
 }
 
 .chip-danger {
   background: var(--danger-dim);
   color: var(--danger);
-  border-color: hsla(354, 82%, 60%, 0.25);
 }
 
-/* Segmented Control */
+/* Native Apple iOS Segmented Control */
 .segmented {
   display: flex;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 3px;
-  gap: 3px;
+  background: rgba(118, 118, 128, 0.22);
+  border-radius: 11px;
+  padding: 2.5px;
+  gap: 2px;
 }
 
 .segmented-btn {
   flex: 1;
-  min-height: 36px;
-  border-radius: 10px;
+  min-height: 31px;
+  border-radius: 8.5px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-secondary);
-  transition: all 0.15s ease;
+  transition: background-color 0.18s var(--ease-spring), color 0.15s ease, box-shadow 0.18s ease;
 }
 
 .segmented-btn.active {
-  background: var(--cobalt);
+  background: #2c2d34;
   color: #ffffff;
-  box-shadow: 0 2px 10px hsla(221, 92%, 56%, 0.35);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
 }
 
-/* Inputs */
+/* Apple Inputs */
 .input {
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 13px;
   background: var(--bg-input);
-  border: 1px solid var(--border-medium);
+  border: 0.5px solid var(--border-medium);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 15px;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .input:focus {
   border-color: var(--border-focus);
+  background: #1b1d24;
 }
 
 .textarea {
@@ -388,10 +428,11 @@ input[type='number'] {
   min-height: 68px;
   padding: 10px 12px;
   background: var(--bg-input);
-  border: 1px solid var(--border-medium);
+  border: 0.5px solid var(--border-medium);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
-  font-size: 13.5px;
+  font-size: 14px;
+  line-height: 1.45;
   outline: none;
   resize: vertical;
 }
@@ -408,7 +449,7 @@ input[type='number'] {
   margin-bottom: 6px;
 }
 
-/* Bottom Navigation */
+/* Apple Frosted Translucent Tab Bar */
 .bottom-nav {
   position: fixed;
   bottom: 0;
@@ -419,9 +460,9 @@ input[type='number'] {
   height: calc(var(--nav-height) + var(--safe-bottom));
   padding: 6px 8px calc(8px + var(--safe-bottom));
   background: var(--bg-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-top: 1px solid var(--border-subtle);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border-top: 0.5px solid var(--border-subtle);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   z-index: 40;
@@ -440,38 +481,44 @@ input[type='number'] {
   justify-content: center;
   gap: 3px;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
   border-radius: var(--radius-sm);
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, transform 0.14s var(--ease-spring);
+}
+
+.nav-item:active {
+  transform: scale(0.93);
 }
 
 .nav-item.active {
   color: var(--cobalt-bright);
 }
 
-/* Sticky Active Workout Mini Bar */
+/* Apple Floating Now-Lifting Mini Bar */
 .active-workout-bar {
   position: fixed;
-  bottom: calc(var(--nav-height) + var(--safe-bottom) + 8px);
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 10px);
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
   max-width: 436px;
-  background: linear-gradient(90deg, #0a1020 0%, #0d162c 100%);
-  border: 1px solid hsla(221, 96%, 62%, 0.45);
-  border-radius: var(--radius-md);
-  padding: 10px 14px;
+  background: rgba(20, 24, 34, 0.86);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  border: 0.5px solid rgba(77, 163, 255, 0.35);
+  border-radius: var(--radius-lg);
+  padding: 11px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78), inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
   z-index: 45;
   text-align: left;
 }
 
-/* Fullscreen Active Workout Overlay */
+/* Fullscreen Active Workout Sheet */
 .workout-screen {
   position: fixed;
   inset: 0;
@@ -483,7 +530,7 @@ input[type='number'] {
   z-index: 50;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 0 0 1px var(--border-subtle);
+  box-shadow: 0 0 0 0.5px var(--border-subtle);
 }
 
 @media (max-width: 480px) {
@@ -493,25 +540,43 @@ input[type='number'] {
 }
 
 .workout-topbar {
-  padding: calc(12px + var(--safe-top)) 14px 12px;
+  padding: calc(10px + var(--safe-top)) 14px 10px;
   background: var(--bg-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border-bottom: 0.5px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  position: relative;
+}
+
+.workout-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+
+.workout-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cobalt) 0%, var(--emerald) 100%);
+  transition: width 0.35s var(--ease-spring);
 }
 
 .workout-body {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 14px 12px calc(120px + var(--safe-bottom));
+  padding: 14px 14px calc(130px + var(--safe-bottom));
+  scrollbar-width: none;
 }
 
-/* Set Table (Strong/Hevy Spreadsheet Ergonomics) */
+/* Set Table (Crisp Apple Precision Grid) */
 .set-grid-header {
   display: grid;
   grid-template-columns: 30px minmax(56px, 1fr) 60px 52px 40px 36px;
@@ -519,7 +584,7 @@ input[type='number'] {
   align-items: center;
   padding: 6px 2px;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -539,9 +604,9 @@ input[type='number'] {
   grid-template-columns: 30px minmax(56px, 1fr) 60px 52px 40px 36px;
   gap: 5px;
   align-items: center;
-  padding: 4px 2px;
-  border-radius: var(--radius-sm);
-  transition: background-color 0.18s ease;
+  padding: 4px 3px;
+  border-radius: 10px;
+  transition: background-color 0.2s ease;
   margin-bottom: 4px;
 }
 
@@ -563,10 +628,9 @@ input[type='number'] {
 
 .set-badge-btn {
   width: 30px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
+  height: 34px;
+  border-radius: 9px;
+  background: var(--bg-fill-secondary);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
@@ -575,32 +639,34 @@ input[type='number'] {
   align-items: center;
   justify-content: center;
   margin: 0 auto;
+  transition: background-color 0.15s ease;
 }
 
 .set-cell-input {
   width: 100%;
   min-width: 0;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(118, 118, 128, 0.16);
+  border: 0.5px solid transparent;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-primary);
   outline: none;
   padding: 0 2px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .set-cell-input:focus {
   border-color: var(--cobalt-bright);
-  background: #0a0d14;
+  background: rgba(31, 117, 254, 0.14);
 }
 
 .set-row.completed .set-cell-input {
-  background: hsla(156, 42%, 11%, 0.55);
-  border-color: hsla(156, 76%, 46%, 0.28);
+  background: rgba(48, 209, 88, 0.14);
+  border-color: rgba(48, 209, 88, 0.22);
 }
 
 .set-prev-text {
@@ -616,48 +682,140 @@ input[type='number'] {
 }
 
 .set-check-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  background: #12141b;
-  border: 1px solid var(--border-medium);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-fill-secondary);
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.14s ease;
+  transition: transform 0.16s var(--ease-spring), background-color 0.16s ease, color 0.16s ease;
   margin: 0 auto;
+}
+
+.set-check-btn:active {
+  transform: scale(0.88);
 }
 
 .set-check-btn.done {
   background: var(--emerald);
-  border-color: var(--emerald);
-  color: #03150c;
-  box-shadow: 0 4px 12px hsla(156, 74%, 46%, 0.32);
+  color: #001a08;
 }
 
-/* Superset connector rail */
+/* Exercise Card, Superset Rail, Drag-and-Drop & Completed Collapse States */
+.exercise-card-wrap {
+  position: relative;
+  transition: opacity 0.18s ease;
+}
+
+.exercise-card-wrap.is-drag-dimmed {
+  opacity: 0.72;
+}
+
 .exercise-card {
   position: relative;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  transition: box-shadow 0.2s var(--ease-spring), border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .exercise-card.in-superset {
   border-left: 3px solid var(--cyan);
 }
 
-/* Bottom Sheet Modals */
+.exercise-card.is-dragging {
+  z-index: 35;
+  box-shadow: var(--shadow-drag);
+  border-color: rgba(77, 163, 255, 0.55);
+  background: #161820;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Collapsed Completed Exercise Card (Apple Reminders / Fitness Check-Off Style) */
+.exercise-card-completed {
+  background: linear-gradient(180deg, rgba(48, 209, 88, 0.085) 0%, #0f1211 100%);
+  border: 0.5px solid rgba(48, 209, 88, 0.26);
+  border-radius: var(--radius-lg);
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 0.5px 0 rgba(48, 209, 88, 0.14);
+  animation: collapsePop 0.24s var(--ease-spring);
+}
+
+.exercise-card-completed.in-superset {
+  border-left: 3px solid var(--cyan);
+}
+
+.exercise-card-completed.is-dragging {
+  z-index: 35;
+  box-shadow: var(--shadow-drag);
+  border-color: rgba(77, 163, 255, 0.55);
+  background: #151b18;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Tactile Drag Handle (Touch-Action None for iOS Safari) */
+.drag-handle {
+  width: 26px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.drag-handle:hover,
+.drag-handle:active {
+  color: var(--cobalt-bright);
+  background: var(--cobalt-dim);
+}
+
+/* Crisp Electric Cobalt Drop Insertion Bar */
+.drop-indicator {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--cobalt-bright);
+  margin: -5px 6px 7px;
+  position: relative;
+  box-shadow: 0 0 12px rgba(77, 163, 255, 0.65);
+  animation: fadeIn 0.12s ease;
+}
+
+.drop-indicator::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cobalt-bright);
+}
+
+/* Apple Native Bottom Sheet Modals (with Sheet Grabber Pill) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 80;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: fadeIn 0.15s ease;
+  animation: fadeIn 0.16s ease;
 }
 
 .modal-sheet {
@@ -665,18 +823,31 @@ input[type='number'] {
   max-width: 460px;
   max-height: 88dvh;
   background: var(--bg-surface);
-  border-top: 1px solid var(--border-medium);
-  border-radius: 22px 22px 0 0;
+  border-top: 0.5px solid var(--border-medium);
+  border-radius: 26px 26px 0 0;
   box-shadow: var(--shadow-sheet);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  padding-top: 10px;
+  animation: slideUp 0.28s var(--ease-spring);
+}
+
+/* Native iOS Sheet Grabber Handle */
+.modal-sheet::before {
+  content: '';
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  margin: 0 auto 4px;
+  flex-shrink: 0;
 }
 
 .modal-header {
-  padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 8px 18px 12px;
+  border-bottom: 0.5px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -685,9 +856,9 @@ input[type='number'] {
 
 .modal-title {
   margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 
 .modal-body {
@@ -705,14 +876,16 @@ input[type='number'] {
 .modal-footer {
   flex-shrink: 0;
   padding: 12px 18px calc(14px + var(--safe-bottom));
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-subtle);
+  background: rgba(13, 14, 17, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 0.5px solid var(--border-subtle);
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-/* Rest Timer Floating Pill / Dock */
+/* Apple Floating Live-Activity Style Rest Timer Dock */
 .rest-dock {
   position: fixed;
   bottom: calc(14px + var(--safe-bottom));
@@ -720,18 +893,20 @@ input[type='number'] {
   transform: translateX(-50%);
   width: calc(100% - 28px);
   max-width: 432px;
-  background: linear-gradient(180deg, #0d1220 0%, #06080d 100%);
-  border: 1px solid hsla(221, 96%, 62%, 0.42);
-  border-radius: var(--radius-lg);
+  background: rgba(18, 21, 30, 0.88);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 0.5px solid rgba(77, 163, 255, 0.36);
+  border-radius: 20px;
   padding: 12px 14px;
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.94), 0 0 0 1px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.9), inset 0 0.5px 0 rgba(255, 255, 255, 0.1);
   z-index: 70;
 }
 
 .rest-progress-track {
   width: 100%;
   height: 4px;
-  background: hsla(214, 34%, 90%, 0.1);
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   overflow: hidden;
   margin-top: 10px;
@@ -779,8 +954,8 @@ input[type='number'] {
 }
 
 .stat-tile {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  border: 0.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 12px;
 }
@@ -807,52 +982,51 @@ input[type='number'] {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 11px;
-  border-radius: var(--radius-sm);
-  margin: 8px 0 10px;
+  border-radius: 12px;
+  margin: 9px 0 10px;
   font-size: 12px;
 }
 
 .overload-nudge.increase_weight {
-  background: hsla(156, 76%, 46%, 0.13);
-  color: #5eead4;
-  border: 1px solid hsla(156, 74%, 46%, 0.28);
+  background: rgba(48, 209, 88, 0.12);
+  color: #6ee7a8;
+  border: 0.5px solid rgba(48, 209, 88, 0.25);
 }
 
 .overload-nudge.add_reps {
   background: var(--cobalt-dim);
   color: #93c5fd;
-  border: 1px solid hsla(221, 92%, 56%, 0.3);
+  border: 0.5px solid rgba(77, 163, 255, 0.26);
 }
 
 .overload-nudge.hold_recover {
   background: var(--amber-dim);
-  color: #fcd34d;
-  border: 1px solid hsla(38, 95%, 56%, 0.28);
+  color: #ffd166;
+  border: 0.5px solid rgba(255, 159, 10, 0.26);
 }
 
 .overload-nudge.baseline {
-  background: hsla(214, 34%, 90%, 0.045);
+  background: var(--bg-fill-secondary);
   color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
 }
 
 .overload-apply-btn {
   min-height: 28px;
   padding: 0 11px;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
-  transition: transform 0.12s ease, filter 0.15s ease;
+  transition: transform 0.14s var(--ease-spring), filter 0.15s ease;
 }
 
 .overload-apply-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 
 .overload-nudge.increase_weight .overload-apply-btn {
   background: var(--emerald);
-  color: #03150c;
+  color: #001a08;
 }
 
 .overload-nudge.add_reps .overload-apply-btn {
@@ -862,11 +1036,11 @@ input[type='number'] {
 
 .overload-nudge.hold_recover .overload-apply-btn {
   background: var(--amber);
-  color: #1a1002;
+  color: #1c1000;
 }
 
 .overload-nudge.baseline .overload-apply-btn {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--bg-fill);
   color: var(--text-primary);
 }
 
@@ -876,11 +1050,11 @@ input[type='number'] {
   text-align: left;
   padding: 8px 11px;
   margin-bottom: 10px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-subtle);
-  font-size: 12px;
-  line-height: 1.45;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 0.5px solid var(--border-subtle);
+  font-size: 12.5px;
+  line-height: 1.42;
   color: var(--text-secondary);
   display: flex;
   align-items: flex-start;
@@ -891,55 +1065,39 @@ input[type='number'] {
 
 .exercise-cue-box:hover {
   border-color: var(--border-medium);
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(255, 255, 255, 0.055);
 }
 
-/* Calm Destructive Ghost Button */
-.btn-danger-ghost {
-  background: transparent;
-  color: var(--danger);
-  opacity: 0.82;
-  border: 1px solid transparent;
-}
-
-.btn-danger-ghost:hover {
-  opacity: 1;
-  background: var(--danger-dim);
-  border-color: hsla(354, 82%, 60%, 0.22);
-}
-
-/* iOS-Style Sleek Toggle Switch */
+/* Authentic Apple iOS Toggle Switch (48×28) */
 .toggle-switch {
   position: relative;
-  width: 44px;
-  height: 26px;
+  width: 48px;
+  height: 28px;
   border-radius: 999px;
-  background: #1c202a;
-  border: 1px solid var(--border-medium);
+  background: rgba(120, 120, 128, 0.32);
   flex-shrink: 0;
-  transition: background-color 0.18s ease, border-color 0.18s ease;
+  transition: background-color 0.22s var(--ease-spring);
   padding: 0;
 }
 
 .toggle-switch[aria-checked='true'] {
   background: var(--cobalt);
-  border-color: var(--cobalt-bright);
 }
 
 .toggle-switch-knob {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35), 0 0.5px 1px rgba(0, 0, 0, 0.25);
+  transition: transform 0.22s var(--ease-spring);
 }
 
 .toggle-switch[aria-checked='true'] .toggle-switch-knob {
-  transform: translateX(18px);
+  transform: translateX(20px);
 }
 
 /* Clean 2-Line Clamp */
@@ -965,18 +1123,23 @@ input[type='number'] {
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-secondary);
-  background: var(--bg-input);
-  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  border: 0.5px solid transparent;
   position: relative;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.cal-day:active {
+  transform: scale(0.93);
 }
 
 .cal-day.trained {
   background: var(--cobalt-dim-strong);
   color: var(--text-primary);
-  border-color: hsla(221, 92%, 62%, 0.45);
+  border-color: rgba(77, 163, 255, 0.42);
 }
 
 .cal-day.selected {
@@ -1000,12 +1163,23 @@ input[type='number'] {
 
 @keyframes slideUp {
   from {
-    transform: translateY(28px);
-    opacity: 0.7;
+    transform: translateY(34px);
+    opacity: 0.65;
   }
   to {
     transform: translateY(0);
     opacity: 1;
+  }
+}
+
+@keyframes collapsePop {
+  from {
+    opacity: 0.6;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
   Edit3,
+  GripVertical,
   Link2,
   Play,
   Plus,
@@ -12,6 +13,7 @@ import {
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { RoutinePreviewModal } from '../components/RoutinePreviewModal';
 import type { RoutineExerciseTemplate, RoutineTemplate, WorkoutSplit } from '../core/types';
+import { usePointerReorder } from '../hooks/usePointerReorder';
 import { useStore } from '../store/useStore';
 
 export function SplitsPage() {
@@ -40,6 +42,34 @@ export function SplitsPage() {
     routine: RoutineTemplate;
   } | null>(null);
   const [showExPicker, setShowExPicker] = useState(false);
+
+  const editorBodyRef = useRef<HTMLDivElement | null>(null);
+  const editingExerciseIds = useMemo(
+    () => (editingRoutine?.routine.exercises ?? []).map((e) => e.id),
+    [editingRoutine?.routine.exercises]
+  );
+
+  const reorderEditingExercises = (fromIndex: number, toIndex: number) => {
+    setEditingRoutine((prev) => {
+      if (!prev || fromIndex === toIndex) return prev;
+      const list = [...prev.routine.exercises];
+      const [moved] = list.splice(fromIndex, 1);
+      list.splice(toIndex, 0, moved);
+      const cleaned = list.map((ex, idx) => {
+        if (!ex.supersetGroupId) return ex;
+        const prevSame = list[idx - 1]?.supersetGroupId === ex.supersetGroupId;
+        const nextSame = list[idx + 1]?.supersetGroupId === ex.supersetGroupId;
+        return prevSame || nextSame ? ex : { ...ex, supersetGroupId: null };
+      });
+      return { ...prev, routine: { ...prev.routine, exercises: cleaned } };
+    });
+  };
+
+  const editorDrag = usePointerReorder({
+    itemIds: editingExerciseIds,
+    onReorder: reorderEditingExercises,
+    scrollContainerRef: editorBodyRef,
+  });
 
   const exMap = useMemo(() => new Map(getAllExercises().map((e) => [e.id, e])), [getAllExercises]);
 
@@ -108,123 +138,116 @@ export function SplitsPage() {
     <div>
       <header className="page-header">
         <div>
-          <h1 className="page-title">Splits & Routines</h1>
+          <h1 className="page-title">Splits</h1>
           <p className="page-subtitle">Unlimited custom splits — zero paywalls</p>
         </div>
         <button
           id="new-split-btn"
           type="button"
           className="btn btn-primary btn-sm"
+          style={{ borderRadius: 999 }}
           onClick={() => setShowNewSplit(true)}
         >
           <Plus size={15} /> New Split
         </button>
       </header>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {splits.map((split) => (
           <div
             key={split.id}
-            className="card"
+            className="ios-group"
             style={{
-              borderColor: split.isActive ? 'hsla(221, 92%, 62%, 0.42)' : 'var(--border-subtle)',
+              borderColor: split.isActive ? 'rgba(77, 163, 255, 0.34)' : 'var(--border-subtle)',
             }}
           >
-            {/* Status Row + Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                {split.isActive ? (
-                  <span className="chip chip-cobalt" style={{ padding: '2px 8px', fontSize: 10.5 }}>
-                    Active Split
-                  </span>
-                ) : (
-                  <span className="chip mono" style={{ padding: '2px 8px', fontSize: 10.5 }}>
-                    {split.daysPerWeek}d / wk
-                  </span>
-                )}
-                {split.isActive && (
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                    {split.daysPerWeek}d / wk
-                  </span>
-                )}
-              </div>
+            {/* Split Header Block */}
+            <div style={{ padding: '14px 16px 12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {split.isActive ? (
+                    <span className="chip chip-cobalt" style={{ padding: '2px 8px', fontSize: 11 }}>
+                      Active Split
+                    </span>
+                  ) : (
+                    <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                      {split.daysPerWeek}d / wk
+                    </span>
+                  )}
+                  {split.isActive && (
+                    <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                      {split.daysPerWeek}d / wk
+                    </span>
+                  )}
+                </div>
 
-              <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
-                <button
-                  type="button"
-                  className="btn-icon"
-                  style={{ width: 30, height: 30, minHeight: 30 }}
-                  onClick={() => duplicateSplit(split.id)}
-                  title="Duplicate Split"
-                  aria-label={`Duplicate ${split.name}`}
-                >
-                  <Copy size={13} />
-                </button>
-                {splits.length > 1 && (
+                <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
                   <button
                     type="button"
                     className="btn-icon"
                     style={{ width: 30, height: 30, minHeight: 30 }}
-                    onClick={() => deleteSplit(split.id)}
-                    title="Delete Split"
-                    aria-label={`Delete ${split.name}`}
+                    onClick={() => duplicateSplit(split.id)}
+                    title="Duplicate Split"
+                    aria-label={`Duplicate ${split.name}`}
                   >
-                    <Trash2 size={13} color="var(--danger)" />
+                    <Copy size={13} />
                   </button>
-                )}
+                  {splits.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      style={{ width: 30, height: 30, minHeight: 30 }}
+                      onClick={() => deleteSplit(split.id)}
+                      title="Delete Split"
+                      aria-label={`Delete ${split.name}`}
+                    >
+                      <Trash2 size={13} color="var(--danger)" />
+                    </button>
+                  )}
+                </div>
               </div>
+
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, letterSpacing: '-0.022em', lineHeight: 1.25 }}>
+                {split.name}
+              </h2>
+              {split.description && (
+                <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {split.description}
+                </p>
+              )}
+
+              {!split.isActive && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginTop: 10 }}
+                  onClick={() => setActiveSplit(split.id)}
+                >
+                  <CheckCircle2 size={14} /> Set as Active Split
+                </button>
+              )}
             </div>
 
-            <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.25 }}>
-              {split.name}
-            </h2>
-            {split.description && (
-              <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                {split.description}
-              </p>
-            )}
-
-            {!split.isActive && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ marginTop: 10 }}
-                onClick={() => setActiveSplit(split.id)}
-              >
-                <CheckCircle2 size={14} /> Set as Active Split
-              </button>
-            )}
-
-            {/* Routine Days List */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
+            {/* Apple Inset Grouped Routine Day Rows (Zero Nested Cards) */}
+            <div style={{ borderTop: '0.5px solid var(--border-subtle)' }}>
               {split.routines.map((rt, rIdx) => {
                 const totalSets = rt.exercises.reduce((s, e) => s + e.defaultSets, 0);
                 return (
-                  <div
-                    key={rt.id}
-                    className="card-compact"
-                    style={{
-                      background: 'var(--bg-input)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 10,
-                    }}
-                  >
+                  <div key={rt.id} className="ios-row">
                     <button
                       type="button"
                       style={{ minWidth: 0, flex: 1, textAlign: 'left' }}
                       onClick={() => setPreviewTarget({ split, routine: rt })}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span className="mono" style={{ fontSize: 11, color: 'var(--cobalt-bright)', fontWeight: 700, flexShrink: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                        <span className="mono" style={{ fontSize: 11.5, color: 'var(--cobalt-bright)', fontWeight: 700, flexShrink: 0 }}>
                           D{rIdx + 1}
                         </span>
-                        <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontWeight: 600, fontSize: 15, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {rt.name}
                         </span>
                       </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                         <span className="mono">{rt.exercises.length} {rt.exercises.length === 1 ? 'lift' : 'lifts'}</span>
                         {' · '}
                         <span className="mono">{totalSets} {totalSets === 1 ? 'set' : 'sets'}</span>
@@ -234,11 +257,11 @@ export function SplitsPage() {
                       </div>
                     </button>
 
-                    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                       <button
                         type="button"
                         className="btn-icon"
-                        style={{ width: 34, height: 34, minHeight: 34 }}
+                        style={{ width: 32, height: 32, minHeight: 32 }}
                         onClick={() => setEditingRoutine({ splitId: split.id, routine: JSON.parse(JSON.stringify(rt)) })}
                         aria-label={`Edit ${rt.name}`}
                       >
@@ -247,11 +270,11 @@ export function SplitsPage() {
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        style={{ padding: '0 10px' }}
+                        style={{ padding: '0 10px', minHeight: 32, borderRadius: 999 }}
                         onClick={() => setPreviewTarget({ split, routine: rt })}
                         aria-label={`Preview and start ${rt.name}`}
                       >
-                        <Play size={13} fill="currentColor" />
+                        <Play size={12} fill="currentColor" />
                       </button>
                     </div>
                   </div>
@@ -260,10 +283,17 @@ export function SplitsPage() {
 
               <button
                 type="button"
-                className="btn btn-secondary btn-sm btn-block"
+                className="ios-row"
+                style={{
+                  width: '100%',
+                  justifyContent: 'center',
+                  color: 'var(--cobalt-bright)',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                }}
                 onClick={() => openNewRoutineEditor(split.id)}
               >
-                <Plus size={14} /> Add Routine Day
+                <Plus size={15} /> Add Routine Day
               </button>
             </div>
           </div>
@@ -277,7 +307,7 @@ export function SplitsPage() {
             <div className="modal-header">
               <h2 className="modal-title">Create New Split</h2>
               <button type="button" className="btn-icon" onClick={() => setShowNewSplit(false)}>
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
             <div className="modal-body has-footer" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -333,18 +363,22 @@ export function SplitsPage() {
         </div>
       )}
 
-      {/* Routine Editor Modal */}
+      {/* Routine Editor Modal (with Drag-and-Drop Reorder!) */}
       {editingRoutine && (
         <div className="modal-backdrop" onClick={() => setEditingRoutine(null)}>
           <div className="modal-sheet" style={{ height: '86dvh' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">Edit Routine Day</h2>
               <button type="button" className="btn-icon" onClick={() => setEditingRoutine(null)}>
-                <X size={18} />
+                <X size={17} />
               </button>
             </div>
 
-            <div className="modal-body has-footer" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              className="modal-body has-footer"
+              ref={editorBodyRef}
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div>
                   <label className="field-label">Day Name</label>
@@ -377,103 +411,133 @@ export function SplitsPage() {
               </div>
 
               <div className="section-label" style={{ margin: '6px 0 0' }}>
-                <span>Exercises ({editingRoutine.routine.exercises.length})</span>
+                <span>Exercises ({editingRoutine.routine.exercises.length}) · Drag to reorder</span>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
+                  style={{ borderRadius: 999 }}
                   onClick={() => setShowExPicker(true)}
                 >
                   <Plus size={14} /> Add Lift
                 </button>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
                 {editingRoutine.routine.exercises.map((item, idx) => {
                   const ex = exMap.get(item.exerciseId);
                   const nextItem = editingRoutine.routine.exercises[idx + 1];
                   const isSupersetNext = !!item.supersetGroupId && nextItem?.supersetGroupId === item.supersetGroupId;
+                  const isCardDragging = editorDrag.draggingId === item.id;
+                  const isDimmed = editorDrag.isDragging && !isCardDragging;
+                  const handleProps = editorDrag.getHandleProps(idx, item.id);
 
                   return (
                     <div
                       key={item.id}
-                      className="card-compact"
-                      style={{
-                        background: 'var(--bg-input)',
-                        borderLeft: item.supersetGroupId ? '3px solid var(--cyan)' : undefined,
-                      }}
+                      ref={editorDrag.registerItemRef(item.id)}
+                      className={`exercise-card-wrap ${isDimmed ? 'is-drag-dimmed' : ''}`}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-                        <strong style={{ fontSize: 13.5 }}>{ex?.name ?? item.exerciseId}</strong>
-                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                          {idx < editingRoutine.routine.exercises.length - 1 && (
+                      {editorDrag.indicatorGap === idx && <div className="drop-indicator" />}
+                      <div
+                        className={`card-compact exercise-card ${isCardDragging ? 'is-dragging' : ''}`}
+                        style={{
+                          background: 'var(--bg-elevated)',
+                          borderLeft: item.supersetGroupId ? '3px solid var(--cyan)' : undefined,
+                          marginBottom: 8,
+                          transform: isCardDragging
+                            ? `translate3d(0, ${editorDrag.dragOffsetY}px, 0) scale(1.015)`
+                            : undefined,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, flex: 1 }}>
                             <button
                               type="button"
-                              className={`chip ${isSupersetNext ? 'chip-cobalt' : ''}`}
-                              style={{ padding: '2px 7px', fontSize: 10.5 }}
-                              onClick={() => toggleEditingSuperset(idx)}
+                              className="drag-handle"
+                              style={{ ...handleProps.style, width: 24, height: 28, marginLeft: -4 }}
+                              onPointerDown={handleProps.onPointerDown}
+                              aria-label={`Drag to reorder ${ex?.name ?? item.exerciseId}`}
                             >
-                              <Link2 size={11} /> SS
+                              <GripVertical size={15} />
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRoutine({
-                                ...editingRoutine,
-                                routine: {
-                                  ...editingRoutine.routine,
-                                  exercises: editingRoutine.routine.exercises.filter((_, i) => i !== idx),
-                                },
-                              });
-                            }}
-                            aria-label="Remove lift"
-                          >
-                            <Trash2 size={14} color="var(--danger)" />
-                          </button>
+                            <strong style={{ fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {ex?.name ?? item.exerciseId}
+                            </strong>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
+                            {idx < editingRoutine.routine.exercises.length - 1 && (
+                              <button
+                                type="button"
+                                className={`chip ${isSupersetNext ? 'chip-cobalt' : ''}`}
+                                style={{ padding: '2px 7px', fontSize: 10.5 }}
+                                onClick={() => toggleEditingSuperset(idx)}
+                              >
+                                <Link2 size={11} /> SS
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRoutine({
+                                  ...editingRoutine,
+                                  routine: {
+                                    ...editingRoutine.routine,
+                                    exercises: editingRoutine.routine.exercises.filter((_, i) => i !== idx),
+                                  },
+                                });
+                              }}
+                              aria-label="Remove lift"
+                            >
+                              <Trash2 size={14} color="var(--danger)" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-                        <div>
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>SETS</span>
-                          <input
-                            type="number"
-                            className="set-cell-input"
-                            value={item.defaultSets}
-                            onChange={(e) => updateEditingExercise(idx, { defaultSets: Math.max(1, Number(e.target.value) || 1) })}
-                          />
-                        </div>
-                        <div>
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>MIN REP</span>
-                          <input
-                            type="number"
-                            className="set-cell-input"
-                            value={item.targetRepMin}
-                            onChange={(e) => updateEditingExercise(idx, { targetRepMin: Math.max(1, Number(e.target.value) || 1) })}
-                          />
-                        </div>
-                        <div>
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>MAX REP</span>
-                          <input
-                            type="number"
-                            className="set-cell-input"
-                            value={item.targetRepMax}
-                            onChange={(e) => updateEditingExercise(idx, { targetRepMax: Math.max(1, Number(e.target.value) || 1) })}
-                          />
-                        </div>
-                        <div>
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>REST (S)</span>
-                          <input
-                            type="number"
-                            className="set-cell-input"
-                            value={item.restSeconds}
-                            onChange={(e) => updateEditingExercise(idx, { restSeconds: Math.max(15, Number(e.target.value) || 60) })}
-                          />
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+                          <div>
+                            <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>SETS</span>
+                            <input
+                              type="number"
+                              className="set-cell-input"
+                              value={item.defaultSets}
+                              onChange={(e) => updateEditingExercise(idx, { defaultSets: Math.max(1, Number(e.target.value) || 1) })}
+                            />
+                          </div>
+                          <div>
+                            <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>MIN REP</span>
+                            <input
+                              type="number"
+                              className="set-cell-input"
+                              value={item.targetRepMin}
+                              onChange={(e) => updateEditingExercise(idx, { targetRepMin: Math.max(1, Number(e.target.value) || 1) })}
+                            />
+                          </div>
+                          <div>
+                            <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>MAX REP</span>
+                            <input
+                              type="number"
+                              className="set-cell-input"
+                              value={item.targetRepMax}
+                              onChange={(e) => updateEditingExercise(idx, { targetRepMax: Math.max(1, Number(e.target.value) || 1) })}
+                            />
+                          </div>
+                          <div>
+                            <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>REST (S)</span>
+                            <input
+                              type="number"
+                              className="set-cell-input"
+                              value={item.restSeconds}
+                              onChange={(e) => updateEditingExercise(idx, { restSeconds: Math.max(15, Number(e.target.value) || 60) })}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
                   );
                 })}
+                {editorDrag.indicatorGap === editingRoutine.routine.exercises.length && (
+                  <div className="drop-indicator" />
+                )}
                 {editingRoutine.routine.exercises.length === 0 && (
                   <div className="empty-state" style={{ padding: 20, fontSize: 13 }}>
                     Tap "Add Lift" to build out this routine day.

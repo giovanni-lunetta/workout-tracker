@@ -301,21 +301,17 @@ export function ProgressPage() {
               </button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div className="ios-group">
               {allPRs.map((pr) => (
-                <div
-                  key={pr.exerciseId}
-                  className="card-compact"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
-                >
+                <div key={pr.exerciseId} className="ios-row">
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                      <Trophy size={14} color="var(--amber)" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div style={{ fontWeight: 600, fontSize: 14.5, display: 'flex', alignItems: 'flex-start', gap: 7 }}>
+                      <Trophy size={14} color="var(--amber)" style={{ flexShrink: 0, marginTop: 3 }} />
                       <span className="clamp-2" style={{ lineHeight: 1.3 }}>
                         {pr.exerciseName}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                       Best: <span className="mono">{pr.maxWeight} {settings.unit} × {pr.maxWeightReps}</span> ·{' '}
                       {pr.totalSessions} {pr.totalSessions === 1 ? 'session' : 'sessions'}
                     </div>
@@ -325,7 +321,7 @@ export function ProgressPage() {
                     <div className="mono" style={{ fontWeight: 700, fontSize: 16, color: 'var(--cobalt-bright)' }}>
                       {Math.round(pr.best1RM)} {settings.unit}
                     </div>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+                    <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
                       EST 1RM
                     </div>
                   </div>
@@ -400,30 +396,26 @@ export function ProgressPage() {
           </div>
 
           {bodyMetrics.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="ios-group">
               {bodyMetrics.map((b) => (
-                <div
-                  key={b.id}
-                  className="card-compact"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
-                >
+                <div key={b.id} className="ios-row">
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text-primary)' }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--text-primary)' }}>
                       {formatBodyDate(b.date)}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
                       {b.bodyweight !== null && b.bodyweight !== undefined && (
-                        <span className="chip chip-cobalt mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                        <span className="chip chip-cobalt mono" style={{ padding: '2px 8px', fontSize: 11.5 }}>
                           {b.bodyweight} {settings.unit}
                         </span>
                       )}
                       {b.waistIn !== null && b.waistIn !== undefined && (
-                        <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                        <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11.5 }}>
                           Waist {b.waistIn}&quot;
                         </span>
                       )}
                       {b.bodyFatPct !== null && b.bodyFatPct !== undefined && (
-                        <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11 }}>
+                        <span className="chip mono" style={{ padding: '2px 8px', fontSize: 11.5 }}>
                           {b.bodyFatPct}% BF
                         </span>
                       )}

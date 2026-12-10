@@ -67,7 +67,7 @@ export function WorkoutSummaryModal({ session, onClose }: WorkoutSummaryModalPro
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
+          <div className="ios-group" style={{ marginBottom: 4 }}>
             {session.exercises.map((ex) => {
               const meta = exMap.get(ex.exerciseId);
               const bestSet = ex.sets.reduce((best, s) => {
@@ -78,24 +78,20 @@ export function WorkoutSummaryModal({ session, onClose }: WorkoutSummaryModalPro
               const hasPr = ex.sets.some((s) => s.isPrWeight || s.isPr1RM);
 
               return (
-                <div
-                  key={ex.id}
-                  className="card-compact"
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div key={ex.id} className="ios-row">
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {meta?.name ?? ex.exerciseId}
                       </span>
                       {hasPr && <span className="chip chip-amber" style={{ padding: '1px 6px', fontSize: 10 }}>PR</span>}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {ex.sets.length} sets logged
+                      {ex.sets.length} {ex.sets.length === 1 ? 'set' : 'sets'} logged
                     </div>
                   </div>
                   {bestSet && (
-                    <div className="mono" style={{ fontSize: 13, fontWeight: 700, color: 'var(--cobalt-bright)', flexShrink: 0 }}>
+                    <div className="mono" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--cobalt-bright)', flexShrink: 0 }}>
                       {bestSet.weight ?? 0} {session.unit} × {bestSet.reps ?? 0}
                     </div>
                   )}
@@ -103,7 +99,9 @@ export function WorkoutSummaryModal({ session, onClose }: WorkoutSummaryModalPro
               );
             })}
           </div>
+        </div>
 
+        <div className="modal-footer">
           <button type="button" className="btn btn-primary btn-block" onClick={onClose}>
             Done
           </button>

@@ -401,100 +401,101 @@ export function LibrarySettingsPage() {
             </div>
           </div>
 
-          {/* Training Preferences */}
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>Training Preferences</div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Weight Unit</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Barbell & progression increments adapt automatically</div>
-              </div>
-              <div className="segmented" style={{ width: 112, flexShrink: 0 }}>
-                <button
-                  type="button"
-                  className={`segmented-btn ${settings.unit === 'lbs' ? 'active' : ''}`}
-                  style={{ minHeight: 30, fontSize: 12 }}
-                  onClick={() => updateSettings({ unit: 'lbs' })}
-                >
-                  lbs
-                </button>
-                <button
-                  type="button"
-                  className={`segmented-btn ${settings.unit === 'kg' ? 'active' : ''}`}
-                  style={{ minHeight: 30, fontSize: 12 }}
-                  onClick={() => updateSettings({ unit: 'kg' })}
-                >
-                  kg
-                </button>
-              </div>
+          {/* Training Preferences (Native Apple Inset Grouped Settings List) */}
+          <div>
+            <div className="section-label" style={{ marginTop: 4 }}>
+              <span>Training Preferences</span>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Effort Tracking</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>RIR (Reps in Reserve) powers smart overload</div>
-              </div>
-              <div className="segmented" style={{ width: 146, flexShrink: 0 }}>
-                {(['rir', 'rpe', 'off'] as const).map((m) => (
+            <div className="ios-group">
+              <div className="ios-row">
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14.5 }}>Weight Unit</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Barbell & overload increments adapt</div>
+                </div>
+                <div className="segmented" style={{ width: 108, flexShrink: 0 }}>
                   <button
-                    key={m}
                     type="button"
-                    className={`segmented-btn ${settings.intensityMetric === m ? 'active' : ''}`}
-                    style={{ minHeight: 30, fontSize: 11.5, textTransform: 'uppercase' }}
-                    onClick={() => updateSettings({ intensityMetric: m })}
+                    className={`segmented-btn ${settings.unit === 'lbs' ? 'active' : ''}`}
+                    style={{ minHeight: 28, fontSize: 12 }}
+                    onClick={() => updateSettings({ unit: 'lbs' })}
                   >
-                    {m}
+                    lbs
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    className={`segmented-btn ${settings.unit === 'kg' ? 'active' : ''}`}
+                    style={{ minHeight: 28, fontSize: 12 }}
+                    onClick={() => updateSettings({ unit: 'kg' })}
+                  >
+                    kg
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Default Rest Timer</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Auto-starts when you check a set</div>
+              <div className="ios-row">
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14.5 }}>Effort Tracking</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>RIR powers smart overload</div>
+                </div>
+                <div className="segmented" style={{ width: 142, flexShrink: 0 }}>
+                  {(['rir', 'rpe', 'off'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`segmented-btn ${settings.intensityMetric === m ? 'active' : ''}`}
+                      style={{ minHeight: 28, fontSize: 11.5, textTransform: 'uppercase' }}
+                      onClick={() => updateSettings({ intensityMetric: m })}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <select
-                className="input mono"
-                style={{ width: 92, minHeight: 36, flexShrink: 0 }}
-                value={settings.defaultRestSeconds}
-                onChange={(e) => updateSettings({ defaultRestSeconds: Number(e.target.value) })}
-              >
-                {[60, 90, 120, 150, 180, 240].map((s) => (
-                  <option key={s} value={s}>{s}s</option>
-                ))}
-              </select>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Weekly Workout Goal</div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Tracks weekly ring & streak</div>
+              <div className="ios-row">
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14.5 }}>Default Rest Timer</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Auto-starts when checking a set</div>
+                </div>
+                <select
+                  className="input mono"
+                  style={{ width: 88, minHeight: 34, flexShrink: 0, fontSize: 13.5 }}
+                  value={settings.defaultRestSeconds}
+                  onChange={(e) => updateSettings({ defaultRestSeconds: Number(e.target.value) })}
+                >
+                  {[60, 90, 120, 150, 180, 240].map((s) => (
+                    <option key={s} value={s}>{s}s</option>
+                  ))}
+                </select>
               </div>
-              <select
-                className="input mono"
-                style={{ width: 92, minHeight: 36, flexShrink: 0 }}
-                value={settings.weeklyGoalWorkouts}
-                onChange={(e) => updateSettings({ weeklyGoalWorkouts: Number(e.target.value) })}
-              >
-                {[2, 3, 4, 5, 6, 7].map((d) => (
-                  <option key={d} value={d}>{d}/wk</option>
-                ))}
-              </select>
-            </div>
 
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="ios-row">
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 14.5 }}>Weekly Workout Goal</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Tracks weekly ring & streak</div>
+                </div>
+                <select
+                  className="input mono"
+                  style={{ width: 88, minHeight: 34, flexShrink: 0, fontSize: 13.5 }}
+                  value={settings.weeklyGoalWorkouts}
+                  onChange={(e) => updateSettings({ weeklyGoalWorkouts: Number(e.target.value) })}
+                >
+                  {[2, 3, 4, 5, 6, 7].map((d) => (
+                    <option key={d} value={d}>{d}/wk</option>
+                  ))}
+                </select>
+              </div>
+
               {[
                 {
                   key: 'autoStartRestTimer' as const,
                   title: 'Auto-Start Rest Timer',
-                  desc: 'Launch countdown automatically when checking a set',
+                  desc: 'Launch countdown automatically on check-off',
                 },
                 {
                   key: 'soundEnabled' as const,
                   title: 'Timer Chime & Click Sound',
-                  desc: 'Web Audio chime when rest or hold completes',
+                  desc: 'Audio chime when rest or hold completes',
                 },
                 {
                   key: 'keepScreenAwake' as const,
@@ -504,12 +505,9 @@ export function LibrarySettingsPage() {
               ].map((item) => {
                 const checked = settings[item.key];
                 return (
-                  <div
-                    key={item.key}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
-                  >
+                  <div key={item.key} className="ios-row">
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 14 }}>{item.title}</div>
+                      <div style={{ fontWeight: 600, fontSize: 14.5 }}>{item.title}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{item.desc}</div>
                     </div>
                     <button

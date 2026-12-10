@@ -95,6 +95,7 @@ interface RepForgeStore extends RepForgePersistedState {
   swapExerciseInActive: (workoutExerciseId: string, newExerciseId: string) => void;
   removeExerciseFromActive: (workoutExerciseId: string) => void;
   moveExerciseInActive: (workoutExerciseId: string, direction: 'up' | 'down') => void;
+  reorderExercisesInActive: (fromIndex: number, toIndex: number) => void;
   toggleSupersetWithNext: (workoutExerciseId: string) => void;
   updateExerciseRestSeconds: (workoutExerciseId: string, seconds: number) => void;
   updateExerciseNote: (workoutExerciseId: string, exerciseId: string, note: string) => void;
@@ -452,10 +453,34 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     if (idx === -1) return;
     const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
     if (targetIdx < 0 || targetIdx >= aw.exercises.length) return;
+    get().reorderExercisesInActive(idx, targetIdx);
+  },
+
+  reorderExercisesInActive: (fromIndex, toIndex) => {
+    const aw = get().activeWorkout;
+    if (!aw) return;
+    if (
+      fromIndex === toIndex ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= aw.exercises.length ||
+      toIndex >= aw.exercises.length
+    ) {
+      return;
+    }
     const copy = [...aw.exercises];
-    const [moved] = copy.splice(idx, 1);
-    copy.splice(targetIdx, 0, moved);
-    set({ activeWorkout: { ...aw, exercises: copy } });
+    const [moved] = copy.splice(fromIndex, 1);
+    copy.splice(toIndex, 0, moved);
+
+    // Clear supersetGroupId on any exercise that is no longer adjacent to a partner in the same group
+    const cleaned = copy.map((ex, idx) => {
+      if (!ex.supersetGroupId) return ex;
+      const prevSame = copy[idx - 1]?.supersetGroupId === ex.supersetGroupId;
+      const nextSame = copy[idx + 1]?.supersetGroupId === ex.supersetGroupId;
+      return prevSame || nextSame ? ex : { ...ex, supersetGroupId: null };
+    });
+
+    set({ activeWorkout: { ...aw, exercises: cleaned } });
     schedulePersist(get());
   },
 
