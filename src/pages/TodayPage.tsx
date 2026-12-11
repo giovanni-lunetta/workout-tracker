@@ -14,6 +14,7 @@ import { RoutinePreviewModal } from '../components/RoutinePreviewModal';
 import {
   computeMuscleWeeklyStats,
   getAllExercisePRs,
+  getSessionVolumeIn,
   getWeeklyStreak,
   getWeeklyWorkoutCount,
 } from '../core/analytics';
@@ -55,10 +56,13 @@ export function TodayPage() {
     const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     return workouts
       .filter((w) => (w.finishedAt ?? 0) >= sevenDaysAgo)
-      .reduce((sum, w) => sum + w.totalVolume, 0);
-  }, [workouts]);
+      .reduce((sum, w) => sum + getSessionVolumeIn(w, settings.unit), 0);
+  }, [workouts, settings.unit]);
 
-  const topPRs = useMemo(() => getAllExercisePRs(workouts, allExercises).slice(0, 3), [workouts, allExercises]);
+  const topPRs = useMemo(
+    () => getAllExercisePRs(workouts, allExercises, settings.unit).slice(0, 3),
+    [workouts, allExercises, settings.unit]
+  );
 
   const freshMuscles = useMemo(() => {
     const stats = computeMuscleWeeklyStats(workouts, allExercises);

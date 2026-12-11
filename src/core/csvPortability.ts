@@ -1,4 +1,5 @@
 import { computeSessionTotals } from './analytics';
+import { convertWeightPrecise } from './calculators';
 import type {
   Exercise,
   RepForgePersistedState,
@@ -11,7 +12,8 @@ import type {
 
 function escapeCsvCell(val: string | number | null | undefined): string {
   const str = val === null || val === undefined ? '' : String(val);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  // Quote anything the importer could read as a delimiter or line break (it also accepts ';'-separated files).
+  if (/[,;"\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
@@ -91,10 +93,25 @@ export function parseFullBackupJSON(raw: string): RepForgePersistedState {
   return parsed as RepForgePersistedState;
 }
 
+/** Picks ',' or ';' by counting unquoted occurrences in the header line (some locales export ';'). */
+function detectDelimiter(text: string): ',' | ';' {
+  let commas = 0;
+  let semicolons = 0;
+  let inQuotes = false;
+  for (const ch of text) {
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && (ch === '\n' || ch === '\r')) break;
+    else if (!inQuotes && ch === ',') commas++;
+    else if (!inQuotes && ch === ';') semicolons++;
+  }
+  return semicolons > commas ? ';' : ',';
+}
+
 /**
- * RFC-4180 aware CSV parser supporting quoted fields and commas inside quotes.
+ * RFC-4180 aware CSV parser supporting quoted fields and delimiters inside quotes.
  */
 function parseCsvRows(text: string): string[][] {
+  const delimiter = detectDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -115,7 +132,7 @@ function parseCsvRows(text: string): string[][] {
       }
     } else if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ',' || ch === ';') {
+    } else if (ch === delimiter) {
       row.push(cell.trim());
       cell = '';
     } else if (ch === '\r' && next === '\n') {
@@ -196,6 +213,13 @@ export function importWorkoutsFromCSV(
   const rpeIdx = findCol('rpe');
   const rirIdx = findCol('rir');
   const notesIdx = findCol('exercise_notes', 'notes', 'workout notes');
+  const unitIdx = headers.findIndex((h) => h === 'unit' || h === 'weight unit');
+  const parseUnit = (raw: string | undefined): WeightUnit | null => {
+    const v = (raw ?? '').toLowerCase().trim();
+    if (v === 'kg' || v === 'kgs') return 'kg';
+    if (v === 'lb' || v === 'lbs') return 'lbs';
+    return null;
+  };
 
   if (exIdx === -1 || repsIdx === -1) {
     throw new Error('Could not recognize Exercise and Reps columns. Supported formats: Hevy, Strong, or Tempo CSV.');
@@ -207,21 +231,28 @@ export function importWorkoutsFromCSV(
       ? 'lbs'
       : defaultUnit;
 
+  // Match on the exact name, or on the same set of words in any order
+  // ("Bench Press (Barbell)" = "Barbell Bench Press"). No substring guessing: "Row" must not become some other row.
+  const nameKey = (name: string) => name.toLowerCase().trim();
+  const wordsKey = (name: string) =>
+    name
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .sort()
+      .join(' ');
   const exByName = new Map<string, Exercise>();
+  const exByWords = new Map<string, Exercise>();
   for (const ex of existingExercises) {
-    exByName.set(ex.name.toLowerCase(), ex);
+    exByName.set(nameKey(ex.name), ex);
+    if (!exByWords.has(wordsKey(ex.name))) exByWords.set(wordsKey(ex.name), ex);
   }
   const newCustomExercises: Exercise[] = [];
 
   const getOrCreateExercise = (name: string): Exercise => {
-    const key = name.toLowerCase().trim();
-    const found = exByName.get(key);
+    const key = nameKey(name);
+    const found = exByName.get(key) ?? exByWords.get(wordsKey(name));
     if (found) return found;
-
-    // Fuzzy substring match on built-ins
-    for (const [k, v] of exByName.entries()) {
-      if (k.includes(key) || key.includes(k)) return v;
-    }
 
     const custom: Exercise = {
       id: `custom_imp_${key.replace(/[^a-z0-9]+/g, '_')}_${Math.random().toString(36).slice(2, 6)}`,
@@ -234,6 +265,7 @@ export function importWorkoutsFromCSV(
       isCustom: true,
     };
     exByName.set(key, custom);
+    exByWords.set(wordsKey(name), custom);
     newCustomExercises.push(custom);
     return custom;
   };
@@ -249,6 +281,7 @@ export function importWorkoutsFromCSV(
     const parsedTs = Date.parse(rawDate) || Date.now() - i * 1000;
     const title = (titleIdx >= 0 && r[titleIdx]) || 'Imported Workout';
     const sessionKey = `${rawDate.slice(0, 16)}__${title}`;
+    const rowUnit = (unitIdx >= 0 ? parseUnit(r[unitIdx]) : null) ?? detectedUnit;
 
     let bucket = sessionMap.get(sessionKey);
     if (!bucket) {
@@ -258,7 +291,7 @@ export function importWorkoutsFromCSV(
         startedAt: parsedTs,
         finishedAt: parsedTs + 50 * 60 * 1000,
         durationSec: 50 * 60,
-        unit: detectedUnit,
+        unit: rowUnit,
         exercises: [],
         totalVolume: 0,
         completedSets: 0,
@@ -282,7 +315,11 @@ export function importWorkoutsFromCSV(
       bucket.session.exercises.push(we);
     }
 
-    const weightVal = weightIdx >= 0 && r[weightIdx] !== '' ? Number(r[weightIdx]) : null;
+    const rawWeight = weightIdx >= 0 && r[weightIdx] !== '' ? Number(r[weightIdx]) : null;
+    const weightVal =
+      rawWeight !== null && rowUnit !== bucket.session.unit
+        ? convertWeightPrecise(rawWeight, rowUnit, bucket.session.unit)
+        : rawWeight;
     const repsVal = r[repsIdx] !== '' ? Number(r[repsIdx]) : null;
     const rpeVal = rpeIdx >= 0 && r[rpeIdx] !== '' ? Number(r[rpeIdx]) : null;
     const rirVal = rirIdx >= 0 && r[rirIdx] !== '' ? Number(r[rirIdx]) : rpeVal ? Math.max(0, 10 - rpeVal) : null;

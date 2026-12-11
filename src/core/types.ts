@@ -138,6 +138,7 @@ export interface BodyMetricEntry {
   id: string;
   date: string; // YYYY-MM-DD
   timestamp: number;
+  unit?: WeightUnit; // unit the bodyweight was logged in (older entries lack it; hydrate fills it in)
   bodyweight?: number | null;
   bodyFatPct?: number | null;
   waistIn?: number | null;

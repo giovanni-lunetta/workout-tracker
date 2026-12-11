@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Minus, Plus, Timer } from 'lucide-react';
-import { playRestCompleteChime } from '../adapters/sound';
 import { useStore } from '../store/useStore';
 
 function formatCountdown(sec: number): string {
@@ -13,25 +12,17 @@ export function RestTimerDock() {
   const restTimer = useStore((s) => s.restTimer);
   const adjustRestTimer = useStore((s) => s.adjustRestTimer);
   const stopRestTimer = useStore((s) => s.stopRestTimer);
-  const soundEnabled = useStore((s) => s.settings.soundEnabled);
 
   const [now, setNow] = useState(() => Date.now());
-  const chimedForEndsAt = useRef<number>(0);
 
+  // Display only: ending the timer and the chime live in useRestTimerAlarm (mounted in App),
+  // so they also work while the workout screen is minimized.
   useEffect(() => {
     if (!restTimer.active) return;
     setNow(Date.now());
-    const id = window.setInterval(() => {
-      const t = Date.now();
-      setNow(t);
-      if (t >= restTimer.endsAt && chimedForEndsAt.current !== restTimer.endsAt) {
-        chimedForEndsAt.current = restTimer.endsAt;
-        playRestCompleteChime(soundEnabled);
-        stopRestTimer();
-      }
-    }, 250);
+    const id = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, [restTimer.active, restTimer.endsAt, soundEnabled, stopRestTimer]);
+  }, [restTimer.active, restTimer.endsAt]);
 
   if (!restTimer.active) return null;
 

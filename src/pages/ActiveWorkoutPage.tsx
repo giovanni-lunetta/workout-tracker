@@ -36,6 +36,7 @@ import { WarmupGeneratorModal } from '../components/WarmupGeneratorModal';
 import {
   computeOverloadRecommendation,
   getPreviousGhostsForExercise,
+  matchGhostsToSets,
 } from '../core/progression';
 import { EQUIPMENT_LABELS, MUSCLE_LABELS, SET_TYPE_META } from '../core/types';
 import type { Exercise, SetType, WeightUnit, WorkoutExercise } from '../core/types';
@@ -166,6 +167,31 @@ export function ActiveWorkoutPage() {
     [getAllExercises, customExercises, exerciseVideoUrls]
   );
 
+  // History lookups scan every past workout, so compute them only when the workout or history changes
+  const historyByWex = useMemo(() => {
+    const map = new Map<
+      string,
+      { ghosts: ReturnType<typeof matchGhostsToSets>; overload: ReturnType<typeof computeOverloadRecommendation> }
+    >();
+    if (!activeWorkout) return map;
+    for (const wex of activeWorkout.exercises) {
+      const ghosts = getPreviousGhostsForExercise(wex.exerciseId, workouts, activeWorkout.unit, activeWorkout.gymId);
+      map.set(wex.id, {
+        ghosts: matchGhostsToSets(wex.sets, ghosts),
+        overload: computeOverloadRecommendation(
+          exMap.get(wex.exerciseId),
+          workouts,
+          activeWorkout.unit,
+          wex.targetRepMin ?? 8,
+          wex.targetRepMax ?? 12,
+          wex.targetRir ?? 2,
+          activeWorkout.gymId
+        ),
+      });
+    }
+    return map;
+  }, [activeWorkout, workouts, exMap]);
+
   // Compute readable superset pair codes (1A/1B, 2A/2B...)
   const supersetMeta = useMemo(() => {
     const exercises = activeWorkout?.exercises ?? [];
@@ -190,10 +216,12 @@ export function ActiveWorkoutPage() {
     });
   }, [activeWorkout?.exercises]);
 
+  // The page only shows whole seconds, so tick once a second; tick faster only during a hold countdown
+  const isHoldRunning = holdTimer !== null;
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 250);
+    const id = window.setInterval(() => setNow(Date.now()), isHoldRunning ? 250 : 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isHoldRunning]);
 
   useEffect(() => {
     return () => {
@@ -540,16 +568,7 @@ export function ActiveWorkoutPage() {
               }
 
               // Expanded Exercise Card
-              const ghosts = getPreviousGhostsForExercise(wex.exerciseId, workouts, activeWorkout.gymId);
-              const overload = computeOverloadRecommendation(
-                ex,
-                workouts,
-                activeWorkout.unit,
-                wex.targetRepMin ?? 8,
-                wex.targetRepMax ?? 12,
-                wex.targetRir ?? 2,
-                activeWorkout.gymId
-              );
+              const { ghosts, overload } = historyByWex.get(wex.id)!;
               const isEditingNote = Boolean(editingNoteIds[wex.id]);
               const showIntensity = showIntensitySetting && !isDuration;
               const gridClass = isDuration ? 'duration-only' : showIntensity ? '' : 'no-rir';
@@ -916,7 +935,7 @@ export function ActiveWorkoutPage() {
                       const meta = SET_TYPE_META[set.type];
                       if (meta.countsAsWorking && set.type !== 'drop') workingNum += 1;
                       const badgeText = meta.badge || String(workingNum);
-                      const ghost = ghosts[sIdx];
+                      const ghost = ghosts[sIdx]; // last session's set of the same kind (warm-up / working / drop)
                       const ghostLabel =
                         ghost && (ghost.weight !== null || ghost.reps !== null)
                           ? isDuration
@@ -1339,7 +1358,8 @@ export function ActiveWorkoutPage() {
                     fontSize: 13,
                   }}
                 >
-                  Tip: Tap the ✓ checkmarks next to your sets before finishing so they get saved into your history and PRs.
+                  No sets are checked off yet. Tap the ✓ next to each set you did to save this session, or discard
+                  the workout instead.
                 </div>
               )}
 
@@ -1394,9 +1414,9 @@ export function ActiveWorkoutPage() {
                 type="button"
                 className="btn btn-emerald"
                 style={{ flex: 2 }}
+                disabled={activeWorkout.completedSets === 0}
                 onClick={() => {
-                  finishActiveWorkout({ updateTemplate, notes: finishNotes });
-                  setShowFinishSheet(false);
+                  if (finishActiveWorkout({ updateTemplate, notes: finishNotes })) setShowFinishSheet(false);
                 }}
               >
                 Save Session

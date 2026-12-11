@@ -15,6 +15,7 @@ import {
   Video,
 } from 'lucide-react';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
+import { formatDateKey } from '../core/analytics';
 import { exportFullBackupJSON, exportWorkoutsToCSV } from '../core/csvPortability';
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../core/types';
 import type { MuscleGroup } from '../core/types';
@@ -103,13 +104,13 @@ export function LibrarySettingsPage() {
       gyms,
       activeGymId,
     });
-    downloadTextFile(`tempo-backup-${new Date().toISOString().slice(0, 10)}.json`, content, 'application/json');
+    downloadTextFile(`tempo-backup-${formatDateKey(Date.now())}.json`, content, 'application/json');
     setStatusMsg('Full JSON backup downloaded.');
   };
 
   const handleExportCSV = () => {
     const content = exportWorkoutsToCSV(workouts, allExercises);
-    downloadTextFile(`tempo-workouts-${new Date().toISOString().slice(0, 10)}.csv`, content, 'text/csv');
+    downloadTextFile(`tempo-workouts-${formatDateKey(Date.now())}.csv`, content, 'text/csv');
     setStatusMsg('Workout history exported to CSV.');
   };
 

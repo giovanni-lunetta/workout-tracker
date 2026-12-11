@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ExercisePickerModal } from '../components/ExercisePickerModal';
 import { RoutinePreviewModal } from '../components/RoutinePreviewModal';
+import { SmartNumInput } from '../components/SmartNumInput';
 import type { RoutineExerciseTemplate, RoutineTemplate, WorkoutSplit } from '../core/types';
 import { usePointerReorder } from '../hooks/usePointerReorder';
 import { useStore } from '../store/useStore';
@@ -128,6 +129,10 @@ export function SplitsPage() {
     if (!editingRoutine || !editingRoutine.routine.name.trim()) return;
     upsertRoutine(editingRoutine.splitId, {
       ...editingRoutine.routine,
+      // A rep range typed backwards (e.g. 12–8) is saved the right way round
+      exercises: editingRoutine.routine.exercises.map((e) =>
+        e.targetRepMin > e.targetRepMax ? { ...e, targetRepMin: e.targetRepMax, targetRepMax: e.targetRepMin } : e
+      ),
       name: editingRoutine.routine.name.trim(),
       subtitle: editingRoutine.routine.subtitle?.trim(),
     });
@@ -496,38 +501,42 @@ export function SplitsPage() {
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
                           <div>
                             <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>SETS</span>
-                            <input
-                              type="number"
-                              className="set-cell-input"
+                            <SmartNumInput
                               value={item.defaultSets}
-                              onChange={(e) => updateEditingExercise(idx, { defaultSets: Math.max(1, Number(e.target.value) || 1) })}
+                              onCommit={(val) => {
+                                // Ignore the empty field while typing; keep the last value until a number is entered
+                                if (val !== null) updateEditingExercise(idx, { defaultSets: Math.max(1, val) });
+                              }}
                             />
                           </div>
                           <div>
                             <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>MIN REP</span>
-                            <input
-                              type="number"
-                              className="set-cell-input"
+                            <SmartNumInput
                               value={item.targetRepMin}
-                              onChange={(e) => updateEditingExercise(idx, { targetRepMin: Math.max(1, Number(e.target.value) || 1) })}
+                              onCommit={(val) => {
+                                // Ignore the empty field while typing; keep the last value until a number is entered
+                                if (val !== null) updateEditingExercise(idx, { targetRepMin: Math.max(1, val) });
+                              }}
                             />
                           </div>
                           <div>
                             <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>MAX REP</span>
-                            <input
-                              type="number"
-                              className="set-cell-input"
+                            <SmartNumInput
                               value={item.targetRepMax}
-                              onChange={(e) => updateEditingExercise(idx, { targetRepMax: Math.max(1, Number(e.target.value) || 1) })}
+                              onCommit={(val) => {
+                                // Ignore the empty field while typing; keep the last value until a number is entered
+                                if (val !== null) updateEditingExercise(idx, { targetRepMax: Math.max(1, val) });
+                              }}
                             />
                           </div>
                           <div>
                             <span style={{ fontSize: 10, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>REST (S)</span>
-                            <input
-                              type="number"
-                              className="set-cell-input"
+                            <SmartNumInput
                               value={item.restSeconds}
-                              onChange={(e) => updateEditingExercise(idx, { restSeconds: Math.max(15, Number(e.target.value) || 60) })}
+                              onCommit={(val) => {
+                                // Ignore the empty field while typing; keep the last value until a number is entered
+                                if (val !== null) updateEditingExercise(idx, { restSeconds: Math.max(15, val) });
+                              }}
                             />
                           </div>
                         </div>

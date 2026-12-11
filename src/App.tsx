@@ -8,6 +8,7 @@ import { LibrarySettingsPage } from './pages/LibrarySettingsPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { SplitsPage } from './pages/SplitsPage';
 import { TodayPage } from './pages/TodayPage';
+import { useRestTimerAlarm } from './hooks/useRestTimerAlarm';
 import { useStore } from './store/useStore';
 
 export function App() {
@@ -22,6 +23,8 @@ export function App() {
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  useRestTimerAlarm();
 
   if (!hydrated) {
     return (

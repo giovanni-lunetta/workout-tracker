@@ -1,6 +1,6 @@
-import { estimate1RM } from './calculators';
+import { convertWeightPrecise, estimate1RM } from './calculators';
 import { SET_TYPE_META } from './types';
-import type { Exercise, MuscleGroup, WorkoutSession } from './types';
+import type { Exercise, MuscleGroup, WeightUnit, WorkoutSession } from './types';
 
 export interface ExercisePrSummary {
   exerciseId: string;
@@ -51,6 +51,11 @@ const MUSCLE_WEEKLY_TARGETS: Record<MuscleGroup, [number, number]> = {
   abs: [6, 14],
   lower_back: [4, 10],
 };
+
+/** A session's total volume expressed in `unit` (sessions keep the unit they were logged in). */
+export function getSessionVolumeIn(session: WorkoutSession, unit: WeightUnit): number {
+  return Math.round(convertWeightPrecise(session.totalVolume, session.unit, unit));
+}
 
 export function getExerciseMap(exercises: Exercise[]): Map<string, Exercise> {
   return new Map(exercises.map((e) => [e.id, e]));
@@ -103,7 +108,7 @@ export function annotateSessionPRs(
       };
       for (const s of ex.sets) {
         if (!s.completed || !SET_TYPE_META[s.type].countsAsWorking) continue;
-        const weight = s.weight ?? 0;
+        const weight = convertWeightPrecise(s.weight ?? 0, w.unit, session.unit);
         const reps = s.reps ?? 0;
         if (weight > current.maxWeight) current.maxWeight = weight;
         const e1rm = estimate1RM(weight, reps);
@@ -164,7 +169,8 @@ export function annotateSessionPRs(
  */
 export function getExerciseHistorySeries(
   exerciseId: string,
-  workouts: WorkoutSession[]
+  workouts: WorkoutSession[],
+  unit: WeightUnit
 ): ExerciseHistoryPoint[] {
   const sorted = [...workouts]
     .filter((w) => w.finishedAt)
@@ -185,7 +191,7 @@ export function getExerciseHistorySeries(
     let totalVolume = 0;
 
     for (const s of working) {
-      const wt = s.weight ?? 0;
+      const wt = convertWeightPrecise(s.weight ?? 0, w.unit, unit);
       const rp = s.reps ?? 0;
       if (wt > maxWeight) maxWeight = wt;
       const e1 = estimate1RM(wt, rp);
@@ -211,7 +217,8 @@ export function getExerciseHistorySeries(
 
 export function getAllExercisePRs(
   workouts: WorkoutSession[],
-  exercises: Exercise[]
+  exercises: Exercise[],
+  unit: WeightUnit
 ): ExercisePrSummary[] {
   const exMap = getExerciseMap(exercises);
   const map = new Map<string, ExercisePrSummary>();
@@ -242,7 +249,7 @@ export function getAllExercisePRs(
       entry.totalSessions += 1;
 
       for (const s of working) {
-        const wt = s.weight ?? 0;
+        const wt = convertWeightPrecise(s.weight ?? 0, w.unit, unit);
         const rp = s.reps ?? 0;
         const e1 = estimate1RM(wt, rp);
         const vol = wt * rp;
@@ -392,16 +399,18 @@ export function getWeeklyStreak(workouts: WorkoutSession[], weeklyGoal: number, 
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
+  // Step back a week via the calendar, not a fixed 7*24h, so DST weeks (167h / 169h) still line up.
+  const previousWeek = (weekKey: number) => getWeekKey(weekKey - 3 * 24 * 60 * 60 * 1000);
+
   const currentWeek = getWeekKey(now);
-  const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
   let streak = 0;
 
   // Count current week if goal already met; otherwise start checking from last week
-  let cursor = (counts.get(currentWeek) ?? 0) >= Math.max(1, weeklyGoal) ? currentWeek : currentWeek - oneWeekMs;
+  let cursor = (counts.get(currentWeek) ?? 0) >= Math.max(1, weeklyGoal) ? currentWeek : previousWeek(currentWeek);
 
   while ((counts.get(cursor) ?? 0) >= Math.max(1, Math.min(weeklyGoal, 2))) {
     streak += 1;
-    cursor -= oneWeekMs;
+    cursor = previousWeek(cursor);
   }
   return streak;
 }

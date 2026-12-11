@@ -1,5 +1,6 @@
+import { convertWeight } from './calculators';
 import { SET_TYPE_META } from './types';
-import type { Exercise, SetEntry, WeightUnit, WorkoutSession } from './types';
+import type { Exercise, SetEntry, SetType, WeightUnit, WorkoutSession } from './types';
 
 export interface OverloadRecommendation {
   status: 'increase_weight' | 'add_reps' | 'hold_recover' | 'baseline';
@@ -12,6 +13,7 @@ export interface OverloadRecommendation {
 }
 
 export interface PreviousSetGhost {
+  type: SetType;
   weight: number | null;
   reps: number | null;
   rir?: number | null;
@@ -22,12 +24,19 @@ export interface PreviousSetGhost {
  * Finds the most recent completed session containing this exercise.
  * If gymId is provided, prefers history from that exact gym first,
  * falling back to any gym (and flagging fromOtherGym) if no sessions exist at this gym yet.
+ * Set weights are converted into `unit`, since past sessions may have been logged in the other unit.
  */
 export function getLastExercisePerformance(
   exerciseId: string,
   workouts: WorkoutSession[],
+  unit: WeightUnit,
   gymId?: string | null
 ): { date: number; sets: SetEntry[]; fromOtherGym?: string | null } | null {
+  const inUnit = (session: WorkoutSession, sets: SetEntry[]): SetEntry[] =>
+    session.unit === unit
+      ? sets
+      : sets.map((s) => ({ ...s, weight: s.weight === null ? null : convertWeight(s.weight, session.unit, unit) }));
+
   const sorted = [...workouts]
     .filter((w) => w.finishedAt)
     .sort((a, b) => (b.finishedAt ?? b.startedAt) - (a.finishedAt ?? a.startedAt));
@@ -39,7 +48,7 @@ export function getLastExercisePerformance(
       if (match) {
         const completed = match.sets.filter((s) => s.completed);
         if (completed.length > 0) {
-          return { date: session.finishedAt ?? session.startedAt, sets: completed, fromOtherGym: null };
+          return { date: session.finishedAt ?? session.startedAt, sets: inUnit(session, completed), fromOtherGym: null };
         }
       }
     }
@@ -51,7 +60,7 @@ export function getLastExercisePerformance(
       const completed = match.sets.filter((s) => s.completed);
       if (completed.length > 0) {
         const otherGym = gymId && session.gymId && session.gymId !== gymId ? session.gymName ?? 'other gym' : null;
-        return { date: session.finishedAt ?? session.startedAt, sets: completed, fromOtherGym: otherGym };
+        return { date: session.finishedAt ?? session.startedAt, sets: inUnit(session, completed), fromOtherGym: otherGym };
       }
     }
   }
@@ -61,16 +70,48 @@ export function getLastExercisePerformance(
 export function getPreviousGhostsForExercise(
   exerciseId: string,
   workouts: WorkoutSession[],
+  unit: WeightUnit,
   gymId?: string | null
 ): PreviousSetGhost[] {
-  const last = getLastExercisePerformance(exerciseId, workouts, gymId);
+  const last = getLastExercisePerformance(exerciseId, workouts, unit, gymId);
   if (!last) return [];
   return last.sets.map((s) => ({
+    type: s.type,
     weight: s.weight,
     reps: s.reps,
     rir: s.rir,
     durationSec: s.durationSec,
   }));
+}
+
+type GhostKind = 'warmup' | 'drop' | 'working';
+
+function ghostKind(type: SetType): GhostKind {
+  if (type === 'warmup') return 'warmup';
+  if (type === 'drop') return 'drop';
+  return 'working';
+}
+
+/** Previous working sets only (no warm-ups or drop sets): the right source for pre-filling working sets. */
+export function getWorkingGhosts(ghosts: PreviousSetGhost[]): PreviousSetGhost[] {
+  return ghosts.filter((g) => ghostKind(g.type) === 'working');
+}
+
+/**
+ * Pairs each current set with last session's set of the same kind at the same position,
+ * so warm-up 1 lines up with warm-up 1 and working set 1 with working set 1.
+ */
+export function matchGhostsToSets(
+  sets: { type: SetType }[],
+  ghosts: PreviousSetGhost[]
+): (PreviousSetGhost | undefined)[] {
+  const byKind: Record<GhostKind, PreviousSetGhost[]> = { warmup: [], drop: [], working: [] };
+  for (const g of ghosts) byKind[ghostKind(g.type)].push(g);
+  const seen: Record<GhostKind, number> = { warmup: 0, drop: 0, working: 0 };
+  return sets.map((s) => {
+    const kind = ghostKind(s.type);
+    return byKind[kind][seen[kind]++];
+  });
 }
 
 function formatRange(min: number, max: number, unitSuffix = ''): string {
@@ -104,7 +145,7 @@ export function computeOverloadRecommendation(
   }
 
   if (exercise.trackingType === 'duration') {
-    const last = getLastExercisePerformance(exercise.id, workouts, gymId);
+    const last = getLastExercisePerformance(exercise.id, workouts, unit, gymId);
     if (!last) {
       return {
         status: 'baseline',
@@ -128,7 +169,7 @@ export function computeOverloadRecommendation(
     };
   }
 
-  const last = getLastExercisePerformance(exercise.id, workouts, gymId);
+  const last = getLastExercisePerformance(exercise.id, workouts, unit, gymId);
   if (!last) {
     return {
       status: 'baseline',

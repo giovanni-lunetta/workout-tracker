@@ -47,8 +47,9 @@ export function SmartNumInput({
   };
 
   const handleChange = (raw: string) => {
+    // Decimal keyboards in many locales type ',' instead of '.': treat it as the decimal point
     const cleaned = decimal
-      ? raw.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')
+      ? raw.replace(/,/g, '.').replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')
       : raw.replace(/[^0-9]/g, '');
     setDraft(cleaned);
     setEdited(true);

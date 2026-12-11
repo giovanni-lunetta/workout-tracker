@@ -1,6 +1,22 @@
+import { formatDateKey } from './analytics';
 import type { BodyMetricEntry, WorkoutSession, WorkoutSplit } from './types';
 
 export const STABILITY_BLUEPRINT_SPLIT_ID = 'split_stability_6d';
+
+export const DEMO_WORKOUT_ID_PREFIX = 'demo_';
+const DEMO_BODY_METRIC_ID_PREFIX = 'demo_bm_';
+
+export function isDemoWorkoutId(id: string): boolean {
+  return id.startsWith(DEMO_WORKOUT_ID_PREFIX);
+}
+
+/**
+ * Sample body metrics use `demo_bm_N`. Older builds used `bm_N`, which is also matched here.
+ * Real entries are `bm_<base36 time>_<random>`, so they never match either pattern.
+ */
+export function isDemoBodyMetricId(id: string): boolean {
+  return id.startsWith(DEMO_BODY_METRIC_ID_PREFIX) || /^bm_\d+$/.test(id);
+}
 
 export function createStabilityBlueprintSplit(): WorkoutSplit {
   return {
@@ -663,11 +679,20 @@ export function createDemoHistory(): { workouts: WorkoutSession[]; bodyMetrics: 
     ]),
   ];
 
+  const demoMetric = (n: number, daysAgo: number, bodyweight: number, waistIn: number): BodyMetricEntry => ({
+    id: `${DEMO_BODY_METRIC_ID_PREFIX}${n}`,
+    date: formatDateKey(now - daysAgo * dayMs),
+    timestamp: now - daysAgo * dayMs,
+    unit: 'lbs',
+    bodyweight,
+    waistIn,
+  });
+
   const bodyMetrics: BodyMetricEntry[] = [
-    { id: 'bm_1', date: new Date(now - 21 * dayMs).toISOString().slice(0, 10), timestamp: now - 21 * dayMs, bodyweight: 179.4, waistIn: 32.8 },
-    { id: 'bm_2', date: new Date(now - 14 * dayMs).toISOString().slice(0, 10), timestamp: now - 14 * dayMs, bodyweight: 178.6, waistIn: 32.6 },
-    { id: 'bm_3', date: new Date(now - 7 * dayMs).toISOString().slice(0, 10), timestamp: now - 7 * dayMs, bodyweight: 177.9, waistIn: 32.4 },
-    { id: 'bm_4', date: new Date(now - 1 * dayMs).toISOString().slice(0, 10), timestamp: now - 1 * dayMs, bodyweight: 177.2, waistIn: 32.2 },
+    demoMetric(1, 21, 179.4, 32.8),
+    demoMetric(2, 14, 178.6, 32.6),
+    demoMetric(3, 7, 177.9, 32.4),
+    demoMetric(4, 1, 177.2, 32.2),
   ];
 
   return { workouts, bodyMetrics };

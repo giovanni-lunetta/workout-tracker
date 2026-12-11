@@ -4,11 +4,17 @@ import { playSetCheckClick } from '../adapters/sound';
 import { annotateSessionPRs, computeSessionTotals } from '../core/analytics';
 import { importWorkoutsFromCSV, parseFullBackupJSON } from '../core/csvPortability';
 import { BUILT_IN_EXERCISES } from '../core/exercises';
-import { getPreviousGhostsForExercise } from '../core/progression';
+import {
+  getPreviousGhostsForExercise,
+  getWorkingGhosts,
+  matchGhostsToSets,
+} from '../core/progression';
 import {
   createDemoHistory,
   createStabilityBlueprintSplit,
   createStarterSplits,
+  isDemoBodyMetricId,
+  isDemoWorkoutId,
   STABILITY_BLUEPRINT_SPLIT_ID,
 } from '../core/starterSplits';
 import type {
@@ -62,6 +68,60 @@ function getDefaultPersistedState(): RepForgePersistedState {
     exerciseVideoUrls: {},
     gyms: [...DEFAULT_GYMS],
     activeGymId: 'gym_main',
+  };
+}
+
+/** Local-midnight timestamp for a YYYY-MM-DD date (Date.parse would read it as UTC midnight). */
+function localDateTimestamp(dateKey: string): number {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const ts = new Date(y, (m ?? 1) - 1, d ?? 1).getTime();
+  return Number.isFinite(ts) ? ts : Date.now();
+}
+
+/**
+ * Fills defaults and migrates older saved data. Used for both app start-up and backup restore,
+ * so a restored backup gets exactly the same treatment as data loaded from storage.
+ */
+function normalizePersisted(saved: Partial<RepForgePersistedState>): {
+  state: RepForgePersistedState;
+  migrated: boolean;
+} {
+  let splits = saved.splits && saved.splits.length > 0 ? saved.splits : createStarterSplits();
+  let migrated = false;
+
+  if (!splits.some((s) => s.id === STABILITY_BLUEPRINT_SPLIT_ID)) {
+    const blueprint = createStabilityBlueprintSplit();
+    splits = [blueprint, ...splits.map((s) => ({ ...s, isActive: false }))];
+    migrated = true;
+  }
+
+  const settings = { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) };
+
+  const gyms = saved.gyms && saved.gyms.length > 0 ? saved.gyms : [...DEFAULT_GYMS];
+  const activeGymId =
+    saved.activeGymId && gyms.some((g) => g.id === saved.activeGymId) ? saved.activeGymId : gyms[0].id;
+
+  // Body metrics logged before units were recorded were entered in the unit selected at the time;
+  // stamp them with the current unit so later unit switches convert them correctly.
+  const rawMetrics = saved.bodyMetrics ?? [];
+  const bodyMetrics = rawMetrics.map((b) => (b.unit ? b : { ...b, unit: settings.unit }));
+  if (bodyMetrics.some((b, i) => b !== rawMetrics[i])) migrated = true;
+
+  return {
+    state: {
+      version: 3,
+      settings,
+      customExercises: saved.customExercises ?? [],
+      splits,
+      workouts: saved.workouts ?? [],
+      activeWorkout: saved.activeWorkout ?? null,
+      bodyMetrics,
+      exerciseNotes: saved.exerciseNotes ?? {},
+      exerciseVideoUrls: saved.exerciseVideoUrls ?? {},
+      gyms,
+      activeGymId,
+    },
+    migrated,
   };
 }
 
@@ -160,13 +220,32 @@ function extractPersisted(state: RepForgeStore): RepForgePersistedState {
 }
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingSnapshot: RepForgePersistedState | null = null;
+
+function flushPersist() {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  if (!pendingSnapshot) return;
+  const snapshot = pendingSnapshot;
+  pendingSnapshot = null;
+  webStorageAdapter.save(snapshot).catch(() => {});
+}
+
 function schedulePersist(state: RepForgeStore) {
   if (!state.hydrated) return;
   if (persistTimer) clearTimeout(persistTimer);
-  const snapshot = extractPersisted(state);
-  persistTimer = setTimeout(() => {
-    webStorageAdapter.save(snapshot).catch(() => {});
-  }, 120);
+  pendingSnapshot = extractPersisted(state);
+  persistTimer = setTimeout(flushPersist, 120);
+}
+
+// Save right away when the app is backgrounded or closed, so the last tap is never lost.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPersist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPersist();
+  });
 }
 
 export const useStore = create<RepForgeStore>((set, get) => ({
@@ -186,34 +265,8 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   hydrate: async () => {
     const saved = await webStorageAdapter.load();
     if (saved) {
-      let splits = saved.splits && saved.splits.length > 0 ? saved.splits : createStarterSplits();
-      let migrated = false;
-
-      if (!splits.some((s) => s.id === STABILITY_BLUEPRINT_SPLIT_ID)) {
-        const blueprint = createStabilityBlueprintSplit();
-        splits = [blueprint, ...splits.map((s) => ({ ...s, isActive: false }))];
-        migrated = true;
-      }
-
-      const gyms = saved.gyms && saved.gyms.length > 0 ? saved.gyms : [...DEFAULT_GYMS];
-      const activeGymId = saved.activeGymId && gyms.some((g) => g.id === saved.activeGymId)
-        ? saved.activeGymId
-        : gyms[0].id;
-
-      set({
-        version: 3,
-        settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) },
-        customExercises: saved.customExercises ?? [],
-        splits,
-        workouts: saved.workouts ?? [],
-        activeWorkout: saved.activeWorkout ?? null,
-        bodyMetrics: saved.bodyMetrics ?? [],
-        exerciseNotes: saved.exerciseNotes ?? {},
-        exerciseVideoUrls: saved.exerciseVideoUrls ?? {},
-        gyms,
-        activeGymId,
-        hydrated: true,
-      });
+      const { state, migrated } = normalizePersisted(saved);
+      set({ ...state, hydrated: true });
       if (migrated) schedulePersist(get());
     } else {
       set({ ...getDefaultPersistedState(), hydrated: true });
@@ -314,7 +367,8 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     const gym = (gyms ?? DEFAULT_GYMS).find((g) => g.id === activeGymId) ?? DEFAULT_GYMS[0];
 
     const exercises: WorkoutExercise[] = routine.exercises.map((tpl) => {
-      const ghosts = getPreviousGhostsForExercise(tpl.exerciseId, workouts, gym.id);
+      // Template sets are working sets, so pre-fill them from last time's working sets only
+      const ghosts = getWorkingGhosts(getPreviousGhostsForExercise(tpl.exerciseId, workouts, settings.unit, gym.id));
       const sets: SetEntry[] = Array.from({ length: Math.max(1, tpl.defaultSets) }, (_, idx) => {
         const ghost = ghosts[idx] ?? ghosts[ghosts.length - 1];
         return {
@@ -371,7 +425,9 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   addExerciseToActive: (exerciseId) => {
     const { activeWorkout, workouts, settings, exerciseNotes } = get();
     if (!activeWorkout) return;
-    const ghosts = getPreviousGhostsForExercise(exerciseId, workouts);
+    const ghosts = getWorkingGhosts(
+      getPreviousGhostsForExercise(exerciseId, workouts, activeWorkout.unit, activeWorkout.gymId)
+    );
     const initialSets = Math.max(3, Math.min(ghosts.length, 4));
 
     const sets: SetEntry[] = Array.from({ length: initialSets }, (_, idx) => {
@@ -409,13 +465,16 @@ export const useStore = create<RepForgeStore>((set, get) => ({
   swapExerciseInActive: (workoutExerciseId, newExerciseId) => {
     const { activeWorkout, workouts, exerciseNotes } = get();
     if (!activeWorkout) return;
-    const ghosts = getPreviousGhostsForExercise(newExerciseId, workouts);
+    const ghosts = getPreviousGhostsForExercise(newExerciseId, workouts, activeWorkout.unit, activeWorkout.gymId);
+    const workingGhosts = getWorkingGhosts(ghosts);
 
     const exercises = activeWorkout.exercises.map((ex) => {
       if (ex.id !== workoutExerciseId) return ex;
+      const matched = matchGhostsToSets(ex.sets, ghosts);
       const sets = ex.sets.map((s, idx) => {
         if (s.completed) return s;
-        const ghost = ghosts[idx] ?? ghosts[ghosts.length - 1];
+        const isWorking = s.type !== 'warmup' && s.type !== 'drop';
+        const ghost = matched[idx] ?? (isWorking ? workingGhosts[workingGhosts.length - 1] : undefined);
         return {
           ...s,
           weight: ghost?.weight ?? null,
@@ -703,9 +762,9 @@ export const useStore = create<RepForgeStore>((set, get) => ({
             restAfterSec: nextEx.restSeconds || restSec,
           },
         });
-      } else if (settings.autoStartRestTimer) {
+      } else {
         set({ supersetNextHint: null });
-        get().startRestTimer(restSec, exName);
+        if (settings.autoStartRestTimer) get().startRestTimer(restSec, exName);
       }
     }
     schedulePersist(get());
@@ -744,6 +803,9 @@ export const useStore = create<RepForgeStore>((set, get) => ({
         sets: ex.sets.filter((s) => s.completed),
       }))
       .filter((ex) => ex.sets.length > 0);
+
+    // Nothing was checked off: don't save an empty session or advance the split rotation
+    if (cleanedExercises.length === 0) return null;
 
     const rawFinished: WorkoutSession = {
       ...activeWorkout,
@@ -998,7 +1060,8 @@ export const useStore = create<RepForgeStore>((set, get) => ({
     const next: BodyMetricEntry = {
       ...entry,
       id: uid('bm'),
-      timestamp: Date.parse(entry.date) || Date.now(),
+      unit: entry.unit ?? get().settings.unit,
+      timestamp: localDateTimestamp(entry.date),
     };
     const filtered = get().bodyMetrics.filter((b) => b.date !== entry.date);
     set({
@@ -1019,8 +1082,11 @@ export const useStore = create<RepForgeStore>((set, get) => ({
 
   loadSampleData: () => {
     const demo = createDemoHistory();
-    const existingNonDemo = get().workouts.filter((w) => !w.id.startsWith('demo_'));
-    const existingNonDemoBm = get().bodyMetrics.filter((b) => !b.id.startsWith('bm_'));
+    const existingNonDemo = get().workouts.filter((w) => !isDemoWorkoutId(w.id));
+    const existingNonDemoBm = get().bodyMetrics.filter((b) => !isDemoBodyMetricId(b.id));
+    // Never put a sample entry on a day that already has a real one
+    const realDates = new Set(existingNonDemoBm.map((b) => b.date));
+    const demoBm = demo.bodyMetrics.filter((b) => !realDates.has(b.date));
 
     // Annotate demo sessions chronologically for PR flags
     const sortedDemo = [...demo.workouts].sort((a, b) => a.startedAt - b.startedAt);
@@ -1031,31 +1097,27 @@ export const useStore = create<RepForgeStore>((set, get) => ({
 
     set({
       workouts: [...annotated.reverse(), ...existingNonDemo],
-      bodyMetrics: [...demo.bodyMetrics, ...existingNonDemoBm].sort((a, b) => b.timestamp - a.timestamp),
+      bodyMetrics: [...demoBm, ...existingNonDemoBm].sort((a, b) => b.timestamp - a.timestamp),
     });
     schedulePersist(get());
   },
 
   clearSampleData: () => {
     set({
-      workouts: get().workouts.filter((w) => !w.id.startsWith('demo_')),
-      bodyMetrics: get().bodyMetrics.filter((b) => !b.id.startsWith('bm_')),
+      workouts: get().workouts.filter((w) => !isDemoWorkoutId(w.id)),
+      bodyMetrics: get().bodyMetrics.filter((b) => !isDemoBodyMetricId(b.id)),
     });
     schedulePersist(get());
   },
 
   importBackupJSON: (raw) => {
-    const parsed = parseFullBackupJSON(raw);
+    const { state } = normalizePersisted(parseFullBackupJSON(raw));
     set({
-      version: parsed.version ?? 2,
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
-      customExercises: parsed.customExercises ?? [],
-      splits: parsed.splits.length > 0 ? parsed.splits : createStarterSplits(),
-      workouts: parsed.workouts ?? [],
-      activeWorkout: parsed.activeWorkout ?? null,
-      bodyMetrics: parsed.bodyMetrics ?? [],
-      exerciseNotes: parsed.exerciseNotes ?? {},
-      exerciseVideoUrls: parsed.exerciseVideoUrls ?? {},
+      ...state,
+      showActiveWorkoutScreen: false,
+      supersetNextHint: null,
+      lastFinishedWorkout: null,
+      restTimer: { active: false, startedAt: 0, endsAt: 0, totalSeconds: state.settings.defaultRestSeconds },
     });
     schedulePersist(get());
   },
@@ -1077,7 +1139,14 @@ export const useStore = create<RepForgeStore>((set, get) => ({
 
   resetAllData: async () => {
     await webStorageAdapter.clear();
-    set({ ...getDefaultPersistedState(), hydrated: true, showActiveWorkoutScreen: false });
+    set({
+      ...getDefaultPersistedState(),
+      hydrated: true,
+      showActiveWorkoutScreen: false,
+      supersetNextHint: null,
+      lastFinishedWorkout: null,
+      restTimer: { active: false, startedAt: 0, endsAt: 0, totalSeconds: DEFAULT_SETTINGS.defaultRestSeconds },
+    });
     schedulePersist(get());
   },
 }));

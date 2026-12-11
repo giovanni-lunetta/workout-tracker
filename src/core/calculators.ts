@@ -11,10 +11,19 @@ export function estimate1RM(weight: number, reps: number): number {
   return Math.round(weight * (1 + effectiveReps / 30) * 10) / 10;
 }
 
+const KG_PER_LB = 0.45359237;
+
+/** Converts and rounds to the nearest 0.5, for pre-filling loadable weights. */
 export function convertWeight(value: number, from: WeightUnit, to: WeightUnit): number {
   if (from === to) return value;
-  const factor = from === 'lbs' ? 0.45359237 : 2.20462262;
-  return Math.round(value * factor * 2) / 2;
+  return Math.round(convertWeightPrecise(value, from, to) * 2) / 2;
+}
+
+/** Converts and rounds to 0.1, for analytics, PRs, and charts. */
+export function convertWeightPrecise(value: number, from: WeightUnit, to: WeightUnit): number {
+  if (from === to) return value;
+  const raw = from === 'lbs' ? value * KG_PER_LB : value / KG_PER_LB;
+  return Math.round(raw * 10) / 10;
 }
 
 export interface PlateSpec {

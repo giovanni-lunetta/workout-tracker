@@ -4,14 +4,22 @@ import { LineChartSvg } from '../components/LineChartSvg';
 import { MuscleHeatmapSvg } from '../components/MuscleHeatmapSvg';
 import {
   computeMuscleWeeklyStats,
+  formatDateKey,
   getAllExercisePRs,
   getExerciseHistorySeries,
 } from '../core/analytics';
+import { convertWeightPrecise } from '../core/calculators';
 import { MUSCLE_LABELS } from '../core/types';
-import type { MuscleGroup } from '../core/types';
+import type { BodyMetricEntry, MuscleGroup, WeightUnit } from '../core/types';
 import { useStore } from '../store/useStore';
 
 type ProgressView = 'muscles' | 'lifts' | 'prs' | 'body';
+
+/** Bodyweight in the unit currently selected, whatever unit it was logged in. */
+function bodyweightIn(entry: BodyMetricEntry, unit: WeightUnit): number | null {
+  if (entry.bodyweight === null || entry.bodyweight === undefined) return null;
+  return convertWeightPrecise(entry.bodyweight, entry.unit ?? unit, unit);
+}
 
 function formatBodyDate(isoDate: string): string {
   const parts = isoDate.split('-').map(Number);
@@ -47,8 +55,8 @@ export function ProgressPage() {
   );
 
   const allPRs = useMemo(
-    () => getAllExercisePRs(workouts, allExercises),
-    [workouts, allExercises]
+    () => getAllExercisePRs(workouts, allExercises, settings.unit),
+    [workouts, allExercises, settings.unit]
   );
 
   const loggedExerciseIds = useMemo(() => {
@@ -67,8 +75,8 @@ export function ProgressPage() {
     : loggedExerciseIds[0] ?? 'barbell_bench_press';
 
   const exerciseSeries = useMemo(
-    () => getExerciseHistorySeries(effectiveExId, workouts),
-    [effectiveExId, workouts]
+    () => getExerciseHistorySeries(effectiveExId, workouts, settings.unit),
+    [effectiveExId, workouts, settings.unit]
   );
 
   const chartData = useMemo(
@@ -81,7 +89,8 @@ export function ProgressPage() {
   );
 
   // Body metric form
-  const [bmDate, setBmDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Local calendar date (toISOString would give tomorrow's date in the evening in US time zones)
+  const [bmDate, setBmDate] = useState(() => formatDateKey(Date.now()));
   const [bmWeight, setBmWeight] = useState('');
   const [bmWaist, setBmWaist] = useState('');
   const [bmBf, setBmBf] = useState('');
@@ -92,9 +101,9 @@ export function ProgressPage() {
       .sort((a, b) => a.timestamp - b.timestamp)
       .map((b) => ({
         label: formatChartDate(b.date),
-        value: b.bodyweight!,
+        value: bodyweightIn(b, settings.unit) ?? 0,
       }));
-  }, [bodyMetrics]);
+  }, [bodyMetrics, settings.unit]);
 
   const handleSaveBodyMetric = () => {
     const w = bmWeight ? Number(bmWeight) : null;
@@ -406,7 +415,7 @@ export function ProgressPage() {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
                       {b.bodyweight !== null && b.bodyweight !== undefined && (
                         <span className="chip chip-cobalt mono" style={{ padding: '2px 8px', fontSize: 11.5 }}>
-                          {b.bodyweight} {settings.unit}
+                          {bodyweightIn(b, settings.unit)} {settings.unit}
                         </span>
                       )}
                       {b.waistIn !== null && b.waistIn !== undefined && (
